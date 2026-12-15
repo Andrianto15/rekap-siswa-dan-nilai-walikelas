@@ -44,7 +44,7 @@ Aplikasi web **mobile-first** untuk guru wali kelas dalam mengelola **rekap keha
 
 - Dua jenis presensi dalam sub-menu:
   1. **Kehadiran Mapel (Wali Kelas)**: Presensi ketidakhadiran per mata pelajaran yang diampu pada tabel `kehadiran`. Guru otomatis ter-mapping ke mapel yang diampu tanpa dropdown pemilihan, sedangkan Admin memiliki dropdown filter untuk memilih mapel. Tracking per hari per siswa (input per tanggal atau grid bulanan), default = **Hadir**.
-  2. **Kehadiran Keseluruhan**: Rekapitulasi dan input angka jumlah ketidakhadiran per bulan (`S`, `I`, `A`, `D`, nilai integer `0..31`) per siswa pada tabel terpisah `kehadiran_keseluruhan`. Tampilan `Keseluruhan Semester` otomatis menjumlahkan seluruh bulan aktif pada semester berjalan. Admin dapat memilih seluruh kelas melalui dropdown, sedangkan Wali Kelas hanya dapat melihat dan mengisi kelas yang diampunya saja.
+  2. **Kehadiran Keseluruhan**: Rekapitulasi dan input angka jumlah ketidakhadiran per bulan (`S`, `I`, `A`, `D`, nilai integer `0..31`) per siswa pada tabel terpisah `kehadiran_keseluruhan`. Tampilan `Keseluruhan Semester` otomatis menjumlahkan seluruh bulan aktif pada semester berjalan. Admin dapat memilih seluruh kelas melalui dropdown, sedangkan Wali Kelas hanya dapat melihat dan mengisi kelas yang diampunya saja. Dilengkapi fitur **Scan Rekap Kehadiran (Dual-Mode OCR)** untuk membaca kolom `S`, `I`, `A` berdasarkan `NIS` dari foto buku rekap fisik menggunakan `Gemini Vision` atau `OCR Browser (Lokal)` lengkap dengan pratinjau & edit sebelum simpan (nilai `D` eksisting tetap dipertahankan).
 - Status: **Sakit (S)**, **Izin (I)**, **Alfa (A)**, **Dispen (D)**.
 - View dan export menampilkan identitas lengkap siswa (NIS & NISN).
 
@@ -83,6 +83,7 @@ Aplikasi web **mobile-first** untuk guru wali kelas dalam mengelola **rekap keha
 | Input per tanggal (Mapel) | Pilih tanggal -> tampilkan semua siswa -> pilih Hadir/S/I/A/D |
 | Input per bulan (Mapel) | Pilih bulan -> grid siswa x tanggal -> isi S/I/A/D. Dilengkapi freeze header tanggal (sticky top), kolom nama siswa (sticky left), serta highlight hover interaktif dua arah (horizontal baris siswa dan vertikal kolom tanggal) dengan indikator aktif pada header dan sel perpotongan. |
 | Input angka bulanan (Keseluruhan) | Pilih kelas (Admin) & bulan -> tampilkan seluruh siswa -> isi angka S, I, A, D (0-31) dengan total live dan tombol Simpan Presensi berbasis dirty-state. |
+| Scan Rekap Kehadiran (OCR) | Pada sub-menu Kehadiran Keseluruhan, pilih Mode OCR (`Gemini Vision` atau `OCR Browser (Lokal)`), pilih Kelas & Bulan/Tahun, ambil foto kamera/galeri -> ekstrak kolom `S, I, A` via lookup `NIS` -> preview & edit hasil sebelum simpan ke `kehadiran_keseluruhan` (nilai `D` eksisting tetap dipertahankan). |
 | Rekap per bulan | Tabel semua siswa, kolom: NISN, NIS, Nama, S, I, A, D count per bulan |
 | Rekap keseluruhan | Tabel semua siswa, kolom: NISN, NIS, Nama, total S, I, A, D semester ini (penjumlahan lintas bulan aktif untuk Kehadiran Keseluruhan) |
 | Rekap per siswa (Mapel) | Detail riwayat ketidakhadiran per tanggal per siswa pada sub-menu Kehadiran Mapel (menampilkan NISN & NIS) |
@@ -153,7 +154,10 @@ Aplikasi web **mobile-first** untuk guru wali kelas dalam mengelola **rekap keha
 - **Coverage Suites**:
   - `tests/lib/kehadiran-mapel.test.ts`: Validasi logika pemisahan presensi per mapel vs keseluruhan, agregasi kehadiran per mapel ke rekap nilai siswa, serta kontrol hak akses filter mapel untuk Admin vs Guru.
   - `tests/lib/kehadiran-keseluruhan.test.ts`: Validasi sanitasi input angka `0..31`, parsing parameter bulan/tahun, isolasi akses kelas Admin vs Wali Kelas vs Guru tanpa kelas, deteksi dirty state, agregasi bulanan & semester, serta partisi simpan aman (`insert`, `update`, `soft-delete`).
+  - `tests/lib/kehadiran-ocr.test.ts`: Validasi normalisasi `NIS`, validasi payload gambar OCR (`jpeg/png/webp`, max `5 MB`), builder payload & parser response Gemini Vision, parser TSV/teks Tesseract browser, pencocokan `NIS` ke siswa kelas target, dan preservasi nilai `dispen` (`D`).
+  - `tests/api/kehadiran-scan-ocr.test.ts`: Verifikasi endpoint `POST /api/kehadiran/scan-ocr` (auth `401`, validasi `400`, isolasi wali kelas `403`, missing `GEMINI_API_KEY` `503`, kuota penuh `429 QUOTA_EXCEEDED`, sukses `200` untuk Admin & Wali Kelas).
   - `tests/components/kehadiran-keseluruhan.test.tsx`: Verifikasi halaman rekap `/kehadiran` dan form input `/kehadiran/input?type=keseluruhan` (lock kelas Wali Kelas, abaikan tampering `kelasId` URL, empty state guru tanpa kelas, input angka S/I/A/D dengan target sentuh 44px, live total, dan persistensi ke `kehadiran_keseluruhan`).
+  - `tests/components/scan-kehadiran-modal.test.tsx`: Verifikasi tombol `Scan Rekap` pada mode `Kehadiran Keseluruhan`, dual-mode switcher (`Gemini Vision` & `OCR Browser (Lokal)`), penguncian kelas wali kelas, fallback 1-klik ke OCR Browser saat kuota Gemini habis (`429`), preview & edit angka `S/I/A`, filter `Semua Siswa`/`Ada Absen`, serta simpan ke `kehadiran_keseluruhan` dengan preservasi `dispen`.
   - `tests/lib/siswa.test.ts`: Validasi struktur data Siswa (NIS, NISN, Jenis Kelamin L/P), format template Excel impor, parsing Excel file dengan NISN & L/P, algoritma pencarian/filter siswa, partisi aman operasi import (`partitionSiswaImport`), serta helper seleksi bulk delete (`toggleSiswaSelection`, `toggleAllSiswaSelection`, `isAllSiswaSelected`, `isSomeSiswaSelected`).
   - `tests/lib/kehadiran.test.ts`: Validasi agregasi presensi ketidakhadiran (S, I, A, D), total ketidakhadiran, siklus transisi status grid bulanan, filtering penyimpanan absence-only, format kolom ekspor Excel, serta deteksi perubahan status (dirty state checking).
   - `tests/lib/utils.test.ts`: Utility formatting (`formatDate`, `formatShortDate`, `formatNumber`) & `cn`.
@@ -198,6 +202,7 @@ Aplikasi web **mobile-first** untuk guru wali kelas dalam mengelola **rekap keha
   - Pada **Kehadiran Mapel**, Admin memiliki akses filter dropdown pemilihan mata pelajaran, sedangkan Guru otomatis menggunakan mapel yang diampu dengan tampilan badge/indikator nama mapel tanpa dropdown.
   - Pada **Kehadiran Keseluruhan**, data disimpan per bulan sebagai angka `S`, `I`, `A`, `D` (`0..31`) pada `kehadiran_keseluruhan` tanpa switcher Harian/Grid dan tanpa modal riwayat tanggal. Admin dapat memilih seluruh kelas melalui dropdown, sedangkan Wali Kelas terkunci hanya pada kelas binaannya (dan Guru tanpa penugasan wali kelas melihat empty state informatif dengan kontrol input dinonaktifkan).
   - Form input `/kehadiran/input?type=keseluruhan` menggunakan reflow mobile-first: kartu per siswa dengan grid input `2x2` (`sm:grid-cols-4`) di layar kecil/tablet (`<md`) dan tabel terstruktur di desktop (`>=md`), target sentuh minimal `44px`, label aksesibilitas `aria-label` per siswa & status, live total absen, serta dukungan dark mode penuh.
+  - Modal `Scan Rekap Kehadiran` (`ScanKehadiranModal.tsx`) menggunakan container scrollable `max-h-[90dvh]`, tombol pilihan mode OCR, trigger kamera/galeri `min-h-[44px]`, preview edit mobile-first (`grid-cols-3` kartu `<md`, tabel `>=md`), dan penanda jelas tanpa em dash atau ikon dekoratif.
 - **Matrix Presensi Bulanan (`/kehadiran/input?mode=grid`)**:
   - **Freeze Header & Kolom**: Container scrollable `overflow-auto` dengan `sticky top-0` untuk baris header tanggal dan `sticky left-0` untuk kolom Nama Siswa.
   - **Highlight Interaktif Dua Arah (Cross-Highlighting)**:
@@ -301,6 +306,9 @@ Sesuai hasil audit keamanan menyeluruh dan mematuhi aturan wewenang wali kelas (
 - **Isolasi Klien Server Admin**:
   - Inisialisasi `createAdminClient()` diisolasi secara mandiri menggunakan `@supabase/supabase-js` dengan `persistSession: false` tanpa pembagian cookie store sesi pengguna biasa.
   - Menghapus fallback diam-diam ke `NEXT_PUBLIC_SUPABASE_ANON_KEY` dan melempar error eksplisit jika variabel `SUPABASE_SERVICE_ROLE_KEY` tidak tersedia di environment server.
+- **Isolasi API OCR & Otorisasi Server (`POST /api/kehadiran/scan-ocr`)**:
+  - `GEMINI_API_KEY` disimpan dan dipanggil eksklusif di server; tidak pernah diekspos ke bundle klien.
+  - Endpoint memverifikasi sesi Supabase (`401`), role `profiles`, dan penugasan aktif `guru_kelas` untuk non-admin (`403` jika mencoba memindai kelas lain), mengambil daftar siswa referensi langsung dari database server, membatasi format MIME (`image/jpeg`, `image/png`, `image/webp`) serta ukuran maksimal `5 MB`.
 - **Isolasi UI Pemilih Kelas**:
   - Dropdown pemilihan kelas pada halaman `/siswa` dan sub-menu `Kehadiran Keseluruhan` (`/kehadiran` & `/kehadiran/input?type=keseluruhan`) secara otomatis dibatasi hanya menampilkan kelas binaan yang ditugaskan kepada wali kelas yang bersangkutan jika bukan berstatus Admin, serta mengabaikan parameter URL `kelasId` yang dimanipulasi untuk non-admin.
 - **Pembaruan Dependensi & Keamanan Framework**:

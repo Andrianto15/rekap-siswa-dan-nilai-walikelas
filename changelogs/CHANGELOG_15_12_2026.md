@@ -33,3 +33,19 @@
 - **Testing & Dokumentasi**:
   - Memperbarui batas versi aman Next.js pada `tests/dependencies.test.ts` (`>= 16.5.1`).
   - Memperbarui `doc/PRD.md` Bagian 7 dan Bagian 9 agar selaras dengan versi `next@16.5.1`.
+
+## Versi 0.3.36
+### Fitur Scan Rekap Kehadiran (Dual-Mode OCR: Gemini Vision & OCR Browser)
+- **Helper OCR & Matching NIS (`src/lib/kehadiran-ocr.ts`, `src/lib/kehadiran-ocr-browser.ts`)**:
+  - Menambahkan `normalizeNis`, `validateOcrImagePayload` (whitelist `jpeg/png/webp`, max `5 MB`), `buildGeminiOcrRequestPayload`, `parseGeminiOcrResponse`, `parseTesseractOcrResult` (penjajaran koordinat TSV kolom `S, I, A` + fallback teks), `matchOcrRowsToSiswa` (lookup berdasarkan `NIS` dan preservasi nilai `dispen` / `D`), serta `buildCountsMapFromPreview`.
+  - Menambahkan kompresi gambar client-side (`compressImageFileForOcr`) dan runner lokal browser `tesseract.js` (`runBrowserOcr` dengan dynamic import dan progress callback).
+- **Endpoint Server Gemini Vision (`src/app/api/kehadiran/scan-ocr/route.ts`, `.env.example`)**:
+  - Menambahkan API route `POST /api/kehadiran/scan-ocr` untuk memproses gambar rekap kehadiran memakai `Gemini Vision` (`gemini-2.5-flash` / `GEMINI_OCR_MODEL`).
+  - Memvalidasi sesi pengguna (`401`), wewenang `guru_kelas` aktif untuk non-admin (`403`), ketersediaan `GEMINI_API_KEY` (`503 NOT_CONFIGURED`), dan mendeteksi limit kuota (`429 QUOTA_EXCEEDED`).
+- **UI Scan, Preview, Edit & Fallback (`src/components/kehadiran/ScanKehadiranModal.tsx`, `src/components/ui/Modal.tsx`, `src/app/(dashboard)/kehadiran/input/page.tsx`)**:
+  - Menambahkan tombol `Scan Rekap` di menu `Input Presensi -> Kehadiran Keseluruhan` saat pengguna memiliki akses edit.
+  - Menyediakan pemilihan mode OCR (`Gemini Vision` atau `OCR Browser (Lokal)`), pemilihan Kelas (terkunci untuk Wali Kelas, bebas pilih untuk Admin), Bulan, Tahun, pengambilan foto kamera (`capture="environment"`) maupun galeri, serta tombol fallback 1-klik `Coba OCR Browser` saat Gemini gagal atau kuota penuh.
+  - Menyediakan langkah preview & edit responsif mobile-first (filter `Semua Siswa` / `Ada Absen`, toggle `Lihat Foto`, peringatan NIS tak cocok, kartu mobile `<md` `min-h-[44px]` & tabel desktop `>=md`) sebelum simpan ke `kehadiran_keseluruhan`.
+- **Testing & Dokumentasi**:
+  - Menambahkan `tests/lib/kehadiran-ocr.test.ts` (9 tests), `tests/api/kehadiran-scan-ocr.test.ts` (7 tests), dan `tests/components/scan-kehadiran-modal.test.tsx` (5 tests).
+  - Memperbarui `doc/PRD.md` dan `doc/superpowers/plans/2026-12-15-scan-rekap-kehadiran-ocr.md`.

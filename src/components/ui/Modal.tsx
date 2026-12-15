@@ -99,7 +99,7 @@ export function Modal({
   const descId = description ? 'modal-desc' : undefined;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4">
       {/* Backdrop */}
       <div
         className="fixed inset-0 bg-slate-900/50 dark:bg-slate-950/70 backdrop-blur-xs transition-opacity animate-in fade-in duration-200"
@@ -115,12 +115,12 @@ export function Modal({
         aria-labelledby={titleId}
         aria-describedby={descId}
         className={cn(
-          'relative w-full bg-white dark:bg-slate-900 rounded-xl shadow-modal border border-slate-200 dark:border-slate-800 overflow-hidden z-10 animate-in zoom-in-95 duration-200',
+          'relative w-full max-h-[90dvh] flex flex-col bg-white dark:bg-slate-900 rounded-xl shadow-modal border border-slate-200 dark:border-slate-800 overflow-hidden z-10 animate-in zoom-in-95 duration-200',
           maxWidths[maxWidth]
         )}
       >
         {(title || description) && (
-          <div className="flex items-start justify-between p-6 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/50">
+          <div className="shrink-0 flex items-start justify-between p-4 sm:p-6 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/50">
             <div>
               {title && <h3 id={titleId} className="text-base font-semibold text-slate-900 dark:text-slate-100">{title}</h3>}
               {description && <p id={descId} className="text-xs text-slate-500 dark:text-slate-400 mt-1">{description}</p>}
@@ -136,7 +136,7 @@ export function Modal({
           </div>
         )}
 
-        <div className="p-6">{children}</div>
+        <div className="p-4 sm:p-6 overflow-y-auto">{children}</div>
       </div>
     </div>
   );

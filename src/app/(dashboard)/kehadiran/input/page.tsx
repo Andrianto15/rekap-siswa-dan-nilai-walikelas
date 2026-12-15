@@ -12,6 +12,7 @@ import {
   ChevronRight,
   BookOpen,
   Layers,
+  Camera,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -20,6 +21,7 @@ import { Button } from '@/components/ui/Button';
 import { Select } from '@/components/ui/Select';
 import { Badge } from '@/components/ui/Badge';
 import { useToast } from '@/components/ui/Toast';
+import { ScanKehadiranModal } from '@/components/kehadiran/ScanKehadiranModal';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
 import type {
@@ -100,6 +102,7 @@ function InputKehadiranContent() {
   const [keseluruhanRecords, setKeseluruhanRecords] = useState<KehadiranKeseluruhan[]>([]);
   const [keseluruhanCountsMap, setKeseluruhanCountsMap] = useState<Record<string, KehadiranCounts>>({});
   const [initialKeseluruhanCountsMap, setInitialKeseluruhanCountsMap] = useState<Record<string, KehadiranCounts>>({});
+  const [scanModalOpen, setScanModalOpen] = useState(false);
 
   // 1. Initial metadata
   const initData = useCallback(async () => {
@@ -871,7 +874,19 @@ function InputKehadiranContent() {
         </div>
 
         {/* Action Buttons */}
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {subMode === 'keseluruhan' && keseluruhanAccess.canEdit && activeSemester && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              leftIcon={<Camera className="w-4 h-4 text-[#4682b4] dark:text-[#6ba3ce]" />}
+              onClick={() => setScanModalOpen(true)}
+            >
+              Scan Rekap
+            </Button>
+          )}
+
           {subMode === 'mapel' && mode === 'daily' && (
             <Button
               variant="outline"
@@ -1385,6 +1400,32 @@ function InputKehadiranContent() {
             </table>
           </div>
         </div>
+      )}
+      {activeSemester && (
+        <ScanKehadiranModal
+          isOpen={scanModalOpen}
+          onClose={() => setScanModalOpen(false)}
+          isAdmin={isAdmin}
+          availableKelas={keseluruhanAccess.availableKelas}
+          defaultKelasId={effectiveKelasId}
+          defaultMonth={gridMonth}
+          defaultYear={gridYear}
+          activeSemesterId={activeSemester.id}
+          onSaved={async ({ kelasId, month, year }) => {
+            if (isAdmin && kelasId !== selectedKelasId) {
+              setSelectedKelasId(kelasId);
+            }
+            if (month !== gridMonth) setGridMonth(month);
+            if (year !== gridYear) setGridYear(year);
+            if (
+              (!isAdmin || kelasId === selectedKelasId) &&
+              month === gridMonth &&
+              year === gridYear
+            ) {
+              await fetchKeseluruhanAttendance();
+            }
+          }}
+        />
       )}
     </div>
   );
