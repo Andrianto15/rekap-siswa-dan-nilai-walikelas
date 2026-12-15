@@ -5,22 +5,22 @@ describe('Dependencies and security requirements', () => {
   const rootDir = path.resolve(__dirname, '..')
   const packageJsonPath = path.join(rootDir, 'package.json')
 
-  it('ensures Next.js is updated to secure version (>= 16.4.3)', () => {
+  it('ensures Next.js is updated to secure version (>= 16.5.1)', () => {
     expect(fs.existsSync(packageJsonPath)).toBe(true)
     const pkg = JSON.parse(fs.readFileSync(packageJsonPath, 'utf8'))
 
     const nextVersion = pkg.dependencies?.next
     expect(nextVersion).toBeDefined()
 
-    // Ensure it is not on vulnerable 16.0.0 - 16.4.0
+    // Ensure it is not on vulnerable <= 16.4.x
     const cleanVersion = nextVersion.replace(/[\^~>=]/g, '')
     const [major, minor, patch] = cleanVersion.split('.').map(Number)
 
     expect(major).toBeGreaterThanOrEqual(16)
     if (major === 16) {
-      expect(minor).toBeGreaterThanOrEqual(4)
-      if (minor === 4) {
-        expect(patch).toBeGreaterThanOrEqual(3)
+      expect(minor).toBeGreaterThanOrEqual(5)
+      if (minor === 5) {
+        expect(patch).toBeGreaterThanOrEqual(1)
       }
     }
   })
