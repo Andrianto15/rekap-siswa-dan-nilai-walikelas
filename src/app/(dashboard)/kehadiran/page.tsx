@@ -28,7 +28,21 @@ import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
 import { exportToExcel } from '@/lib/excel';
 import { formatDate } from '@/lib/utils';
-import type { Siswa, Kelas, Mapel, Semester, Kehadiran, GuruKelas, GuruMapel, RekapKehadiranSiswa } from '@/lib/types';
+import type {
+  Siswa,
+  Kelas,
+  Mapel,
+  Semester,
+  Kehadiran,
+  KehadiranKeseluruhan,
+  GuruKelas,
+  GuruMapel,
+  RekapKehadiranSiswa,
+} from '@/lib/types';
+import {
+  aggregateKehadiranKeseluruhan,
+  resolveKeseluruhanKelasAccess,
+} from '@/lib/kehadiran-keseluruhan';
 
 export default function RekapKehadiranPage() {
   const supabase = useMemo(() => createClient(), []);
@@ -39,8 +53,9 @@ export default function RekapKehadiranPage() {
   const [activeSemester, setActiveSemester] = useState<Semester | null>(null);
   const [kelasList, setKelasList] = useState<Kelas[]>([]);
   const [selectedKelasId, setSelectedKelasId] = useState<string>('');
+  const [assignedKelasId, setAssignedKelasId] = useState<string | null>(null);
 
-  // Sub-Menu: 'mapel' (Kehadiran Wali Kelas per Mapel) | 'keseluruhan' (Kehadiran Keseluruhan tanpa Mapel)
+  // Sub-Menu: 'mapel' (Kehadiran per Mapel) | 'keseluruhan' (Kehadiran Keseluruhan bulanan S/I/A/D)
   const [subMode, setSubMode] = useState<'mapel' | 'keseluruhan'>('mapel');
 
   // Mapel States
@@ -60,6 +75,7 @@ export default function RekapKehadiranPage() {
 
   // Raw attendance records
   const [attendanceRecords, setAttendanceRecords] = useState<Kehadiran[]>([]);
+  const [keseluruhanRecords, setKeseluruhanRecords] = useState<KehadiranKeseluruhan[]>([]);
 
   // Student Detail Modal (T-035)
   const [detailModalOpen, setDetailModalOpen] = useState(false);
@@ -106,9 +122,14 @@ export default function RekapKehadiranPage() {
             .single();
 
           if (guruKelasData) {
-            setSelectedKelasId((guruKelasData as GuruKelas).kelas_id);
-          } else if (kData && kData.length > 0) {
-            setSelectedKelasId(kData[0].id);
+            const mappedKelasId = (guruKelasData as GuruKelas).kelas_id;
+            setAssignedKelasId(mappedKelasId);
+            setSelectedKelasId(mappedKelasId);
+          } else {
+            setAssignedKelasId(null);
+            if (kData && kData.length > 0) {
+              setSelectedKelasId(kData[0].id);
+            }
           }
 
           // Teacher mapel mapping
@@ -138,10 +159,73 @@ export default function RekapKehadiranPage() {
     }
   }, [supabase, user, isAdmin, toastError]);
 
+  const keseluruhanAccess = useMemo(
+    () =>
+      resolveKeseluruhanKelasAccess({
+        isAdmin,
+        kelasList,
+        assignedKelasId,
+        urlKelasId: isAdmin ? selectedKelasId : null,
+      }),
+    [isAdmin, kelasList, assignedKelasId, selectedKelasId]
+  );
+
+  const effectiveKelasId =
+    subMode === 'keseluruhan' ? keseluruhanAccess.selectedKelasId : selectedKelasId;
+
   // 2. Fetch students & attendance records
   const fetchData = useCallback(async () => {
-    if (!selectedKelasId || !activeSemester) return;
-    if (subMode === 'mapel' && !selectedMapelId) return;
+    if (!activeSemester) return;
+
+    if (subMode === 'keseluruhan') {
+      if (!keseluruhanAccess.canAccess || !effectiveKelasId) {
+        setSiswaList([]);
+        setKeseluruhanRecords([]);
+        setLoading(false);
+        return;
+      }
+
+      setLoading(true);
+      try {
+        const { data: sData, error: sError } = await supabase
+          .from('siswa')
+          .select('*')
+          .eq('kelas_id', effectiveKelasId)
+          .eq('semester_id', activeSemester.id)
+          .is('deleted_at', null)
+          .order('nama', { ascending: true });
+
+        if (sError) throw sError;
+        setSiswaList(sData || []);
+
+        if (sData && sData.length > 0) {
+          const sIds = sData.map((s) => s.id);
+          let query = supabase
+            .from('kehadiran_keseluruhan')
+            .select('*')
+            .eq('semester_id', activeSemester.id)
+            .in('siswa_id', sIds)
+            .is('deleted_at', null);
+
+          if (viewMode === 'bulan') {
+            query = query.eq('tahun', selectedYear).eq('bulan', selectedMonth);
+          }
+
+          const { data: kkData, error: kkError } = await query;
+          if (kkError) throw kkError;
+          setKeseluruhanRecords((kkData || []) as unknown as KehadiranKeseluruhan[]);
+        } else {
+          setKeseluruhanRecords([]);
+        }
+      } catch (err: unknown) {
+        toastError('Gagal Memuat Data Kehadiran', (err as Error).message);
+      } finally {
+        setLoading(false);
+      }
+      return;
+    }
+
+    if (!selectedKelasId || !selectedMapelId) return;
 
     setLoading(true);
 
@@ -165,17 +249,10 @@ export default function RekapKehadiranPage() {
           .from('kehadiran')
           .select('*, siswa:siswa(*)')
           .eq('semester_id', activeSemester.id)
+          .eq('mapel_id', selectedMapelId)
           .in('siswa_id', sIds)
           .is('deleted_at', null);
 
-        // Filter by mapel or general
-        if (subMode === 'mapel') {
-          query = query.eq('mapel_id', selectedMapelId);
-        } else {
-          query = query.is('mapel_id', null);
-        }
-
-        // If monthly filter applied
         if (viewMode === 'bulan') {
           const daysInMonth = new Date(selectedYear, selectedMonth, 0).getDate();
           const startDate = `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-01`;
@@ -194,20 +271,36 @@ export default function RekapKehadiranPage() {
     } finally {
       setLoading(false);
     }
-  }, [supabase, selectedKelasId, activeSemester, subMode, selectedMapelId, viewMode, selectedYear, selectedMonth, toastError]);
+  }, [
+    supabase,
+    activeSemester,
+    subMode,
+    keseluruhanAccess.canAccess,
+    effectiveKelasId,
+    selectedKelasId,
+    selectedMapelId,
+    viewMode,
+    selectedYear,
+    selectedMonth,
+    toastError,
+  ]);
 
   useEffect(() => {
     initData();
   }, [initData]);
 
   useEffect(() => {
-    if (selectedKelasId && activeSemester) {
+    if (activeSemester) {
       fetchData();
     }
-  }, [selectedKelasId, activeSemester, subMode, selectedMapelId, fetchData]);
+  }, [activeSemester, fetchData]);
 
   // Compute aggregated stats per student
   const rekapData: RekapKehadiranSiswa[] = useMemo(() => {
+    if (subMode === 'keseluruhan') {
+      return aggregateKehadiranKeseluruhan(siswaList, keseluruhanRecords);
+    }
+
     return siswaList.map((siswa) => {
       const records = attendanceRecords.filter((r) => r.siswa_id === siswa.id);
       const sakit = records.filter((r) => r.status === 'S').length;
@@ -225,7 +318,7 @@ export default function RekapKehadiranPage() {
         totalAbsen,
       };
     });
-  }, [siswaList, attendanceRecords]);
+  }, [subMode, siswaList, keseluruhanRecords, attendanceRecords]);
 
   // Overall totals
   const totalSakit = useMemo(() => rekapData.reduce((acc, r) => acc + r.sakit, 0), [rekapData]);
@@ -272,7 +365,7 @@ export default function RekapKehadiranPage() {
       return;
     }
 
-    const currentKelas = kelasList.find((k) => k.id === selectedKelasId)?.nama || 'Kelas';
+    const currentKelas = kelasList.find((k) => k.id === effectiveKelasId)?.nama || 'Kelas';
     const periodeLabel =
       viewMode === 'bulan'
         ? `Bulan_${selectedMonth}_${selectedYear}`
@@ -309,10 +402,14 @@ export default function RekapKehadiranPage() {
   const inputHref = useMemo(() => {
     const params = new URLSearchParams();
     params.set('type', subMode);
-    if (selectedKelasId) params.set('kelasId', selectedKelasId);
+    if (effectiveKelasId) params.set('kelasId', effectiveKelasId);
     if (subMode === 'mapel' && selectedMapelId) params.set('mapelId', selectedMapelId);
+    if (subMode === 'keseluruhan') {
+      params.set('month', String(selectedMonth));
+      params.set('year', String(selectedYear));
+    }
     return `/kehadiran/input?${params.toString()}`;
-  }, [subMode, selectedKelasId, selectedMapelId]);
+  }, [subMode, effectiveKelasId, selectedMapelId, selectedMonth, selectedYear]);
 
   return (
     <div className="space-y-6">
@@ -358,7 +455,7 @@ export default function RekapKehadiranPage() {
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
             {subMode === 'mapel'
               ? `Rekapitulasi presensi ketidakhadiran siswa khusus mapel ${currentMapelName || ''}.`
-              : 'Rekapitulasi presensi ketidakhadiran siswa umum (tanpa memandang mapel).'}
+              : 'Rekapitulasi jumlah ketidakhadiran siswa (S, I, A, D) per bulan dan semester.'}
           </p>
         </div>
 
@@ -367,21 +464,33 @@ export default function RekapKehadiranPage() {
           <Button
             variant="outline"
             size="sm"
+            disabled={subMode === 'keseluruhan' && !keseluruhanAccess.canAccess}
             leftIcon={<Download className="w-4 h-4 text-slate-600 dark:text-slate-300" />}
             onClick={handleExportExcel}
           >
             Unduh Excel
           </Button>
 
-          <Link href={inputHref}>
+          {subMode === 'keseluruhan' && !keseluruhanAccess.canEdit ? (
             <Button
               variant="primary"
               size="sm"
+              disabled
               leftIcon={<Plus className="w-4 h-4" />}
             >
               Input Presensi
             </Button>
-          </Link>
+          ) : (
+            <Link href={inputHref}>
+              <Button
+                variant="primary"
+                size="sm"
+                leftIcon={<Plus className="w-4 h-4" />}
+              >
+                Input Presensi
+              </Button>
+            </Link>
+          )}
         </div>
       </div>
 
@@ -444,15 +553,29 @@ export default function RekapKehadiranPage() {
           <div className="flex items-center gap-2">
             <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">Kelas:</span>
             <div className="w-36">
-              <Select
-                aria-label="Pilih Kelas"
-                value={selectedKelasId}
-                onChange={(e) => setSelectedKelasId(e.target.value)}
-                options={kelasList.map((k) => ({
-                  value: k.id,
-                  label: k.nama,
-                }))}
-              />
+              {subMode === 'keseluruhan' ? (
+                <Select
+                  aria-label="Pilih Kelas"
+                  value={effectiveKelasId}
+                  disabled={!isAdmin}
+                  placeholder={!isAdmin && !keseluruhanAccess.canAccess ? 'Belum ditugaskan' : undefined}
+                  onChange={(e) => setSelectedKelasId(e.target.value)}
+                  options={keseluruhanAccess.availableKelas.map((k) => ({
+                    value: k.id,
+                    label: k.nama,
+                  }))}
+                />
+              ) : (
+                <Select
+                  aria-label="Pilih Kelas"
+                  value={selectedKelasId}
+                  onChange={(e) => setSelectedKelasId(e.target.value)}
+                  options={kelasList.map((k) => ({
+                    value: k.id,
+                    label: k.nama,
+                  }))}
+                />
+              )}
             </div>
           </div>
 
@@ -562,14 +685,19 @@ export default function RekapKehadiranPage() {
             <TableHead className="text-center w-24">Alpa (A)</TableHead>
             <TableHead className="text-center w-24">Dispen (D)</TableHead>
             <TableHead className="text-center w-28">Total Absen</TableHead>
-            <TableHead className="text-right w-24">Aksi</TableHead>
+            {subMode === 'mapel' && <TableHead className="text-right w-24">Aksi</TableHead>}
           </TableRow>
         </TableHeader>
         <TableBody>
           {loading ? (
-            <TableEmpty colSpan={10} message="Memuat rekap kehadiran..." />
+            <TableEmpty colSpan={subMode === 'keseluruhan' ? 9 : 10} message="Memuat rekap kehadiran..." />
+          ) : subMode === 'keseluruhan' && !keseluruhanAccess.canAccess ? (
+            <TableEmpty
+              colSpan={9}
+              message="Anda belum ditugaskan sebagai Wali Kelas pada semester aktif."
+            />
           ) : rekapData.length === 0 ? (
-            <TableEmpty colSpan={10} message="Belum ada data siswa di kelas ini." />
+            <TableEmpty colSpan={subMode === 'keseluruhan' ? 9 : 10} message="Belum ada data siswa di kelas ini." />
           ) : (
             rekapData.map((item, index) => (
               <TableRow key={item.siswa.id}>
@@ -626,17 +754,19 @@ export default function RekapKehadiranPage() {
                     <span className="text-emerald-600 dark:text-emerald-400 font-normal text-xs">100% Hadir</span>
                   )}
                 </TableCell>
-                <TableCell className="text-right">
-                  <button
-                    type="button"
-                    onClick={() => openStudentDetail(item.siswa)}
-                    className="p-2 min-h-[44px] min-w-[44px] inline-flex items-center justify-center text-slate-400 dark:text-slate-500 hover:text-blue-600 dark:hover:text-blue-400 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
-                    title="Lihat Riwayat Ketidakhadiran"
-                    aria-label={`Lihat riwayat ketidakhadiran ${item.siswa.nama}`}
-                  >
-                    <Eye className="w-4 h-4" />
-                  </button>
-                </TableCell>
+                {subMode === 'mapel' && (
+                  <TableCell className="text-right">
+                    <button
+                      type="button"
+                      onClick={() => openStudentDetail(item.siswa)}
+                      className="p-2 min-h-[44px] min-w-[44px] inline-flex items-center justify-center text-slate-400 dark:text-slate-500 hover:text-blue-600 dark:hover:text-blue-400 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                      title="Lihat Riwayat Ketidakhadiran"
+                      aria-label={`Lihat riwayat ketidakhadiran ${item.siswa.nama}`}
+                    >
+                      <Eye className="w-4 h-4" />
+                    </button>
+                  </TableCell>
+                )}
               </TableRow>
             ))
           )}

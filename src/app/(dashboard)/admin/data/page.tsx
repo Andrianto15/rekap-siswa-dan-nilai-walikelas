@@ -23,7 +23,8 @@ import { useToast } from '@/components/ui/Toast';
 import { useRole } from '@/hooks/useRole';
 import { exportToExcel } from '@/lib/excel';
 import { formatNumber } from '@/lib/utils';
-import type { Profile, Kelas, Mapel, Semester, Siswa, GuruKelas, GuruMapel, Kehadiran, KomponenNilai, Nilai, NilaiAkhir, RekapKehadiranSiswa, RekapNilaiSiswa } from '@/lib/types';
+import type { Profile, Kelas, Mapel, Semester, Siswa, GuruKelas, GuruMapel, KehadiranKeseluruhan, KomponenNilai, Nilai, NilaiAkhir, RekapKehadiranSiswa, RekapNilaiSiswa } from '@/lib/types';
+import { aggregateKehadiranKeseluruhan } from '@/lib/kehadiran-keseluruhan';
 
 export default function AdminViewAllDataPage() {
   const supabase = useMemo(() => createClient(), []);
@@ -44,7 +45,7 @@ export default function AdminViewAllDataPage() {
 
   // Class & Student data for Attendance
   const [attendanceStudents, setAttendanceStudents] = useState<Siswa[]>([]);
-  const [attendanceRecords, setAttendanceRecords] = useState<Kehadiran[]>([]);
+  const [attendanceRecords, setAttendanceRecords] = useState<KehadiranKeseluruhan[]>([]);
 
   // Grading Data
   const [gradingClasses, setGradingClasses] = useState<Kelas[]>([]);
@@ -127,17 +128,17 @@ export default function AdminViewAllDataPage() {
         const students = sData || [];
         setAttendanceStudents(students);
 
-        // Fetch attendance
+        // Fetch overall attendance summary
         if (students.length > 0) {
           const sIds = students.map((s) => s.id);
           const { data: attData } = await supabase
-            .from('kehadiran')
+            .from('kehadiran_keseluruhan')
             .select('*')
             .eq('semester_id', activeSemester.id)
             .in('siswa_id', sIds)
             .is('deleted_at', null);
 
-          setAttendanceRecords((attData || []) as unknown as Kehadiran[]);
+          setAttendanceRecords((attData || []) as unknown as KehadiranKeseluruhan[]);
         } else {
           setAttendanceRecords([]);
         }
@@ -252,21 +253,7 @@ export default function AdminViewAllDataPage() {
 
   // Aggregate attendance data
   const rekapKehadiran: RekapKehadiranSiswa[] = useMemo(() => {
-    return attendanceStudents.map((siswa) => {
-      const records = attendanceRecords.filter((r) => r.siswa_id === siswa.id);
-      const sakit = records.filter((r) => r.status === 'S').length;
-      const izin = records.filter((r) => r.status === 'I').length;
-      const alpa = records.filter((r) => r.status === 'A').length;
-      const dispen = records.filter((r) => r.status === 'D').length;
-      return {
-        siswa,
-        sakit,
-        izin,
-        alpa,
-        dispen,
-        totalAbsen: sakit + izin + alpa + dispen,
-      };
-    });
+    return aggregateKehadiranKeseluruhan(attendanceStudents, attendanceRecords);
   }, [attendanceStudents, attendanceRecords]);
 
   // Aggregate grading data
@@ -509,7 +496,13 @@ export default function AdminViewAllDataPage() {
                 Unduh Excel
               </Button>
 
-              <Link href="/kehadiran/input">
+              <Link
+                href={
+                  teacherWaliKelas
+                    ? `/kehadiran/input?type=keseluruhan&kelasId=${teacherWaliKelas.id}`
+                    : '/kehadiran/input?type=keseluruhan'
+                }
+              >
                 <Button
                   variant="primary"
                   size="sm"

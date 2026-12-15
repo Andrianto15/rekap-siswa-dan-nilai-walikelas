@@ -9,6 +9,7 @@ import type {
   GuruMapel,
   Siswa,
   Kehadiran,
+  KehadiranKeseluruhan,
   KomponenNilai,
   Nilai,
   NilaiAkhir,
@@ -66,7 +67,7 @@ describe('Universal Timestamps & updated_at Tracking Logic', () => {
     expect(softDeletedSiswa.updated_at).toBe(deleteTimestamp);
   });
 
-  it('should support created_at and updated_at across all 12 system models', () => {
+  it('should support created_at and updated_at across all 13 system models', () => {
     const now = new Date().toISOString();
 
     const entities: {
@@ -79,6 +80,7 @@ describe('Universal Timestamps & updated_at Tracking Logic', () => {
       guruMapel: GuruMapel;
       siswa: Siswa;
       kehadiran: Kehadiran;
+      kehadiranKeseluruhan: KehadiranKeseluruhan;
       komponenNilai: KomponenNilai;
       nilai: Nilai;
       nilaiAkhir: NilaiAkhir;
@@ -92,6 +94,7 @@ describe('Universal Timestamps & updated_at Tracking Logic', () => {
       guruMapel: { id: 'gm1', guru_id: 'p1', mapel_id: 'm1', semester_id: 'sem1', created_at: now, updated_at: now },
       siswa: { id: 's1', nama: 'Budi', nis: '1002', kelas_id: 'k1', semester_id: 'sem1', created_at: now, updated_at: now },
       kehadiran: { id: 'kh1', siswa_id: 's1', semester_id: 'sem1', tanggal: '2026-08-23', status: 'S', created_at: now, updated_at: now },
+      kehadiranKeseluruhan: { id: 'kk1', siswa_id: 's1', semester_id: 'sem1', tahun: 2026, bulan: 12, sakit: 1, izin: 0, alpa: 0, dispen: 0, created_at: now, updated_at: now },
       komponenNilai: { id: 'kn1', mapel_id: 'm1', guru_id: 'p1', semester_id: 'sem1', nama: 'UH1', urutan: 1, created_at: now, updated_at: now },
       nilai: { id: 'n1', siswa_id: 's1', komponen_nilai_id: 'kn1', semester_id: 'sem1', nilai: 90, created_at: now, updated_at: now },
       nilaiAkhir: { id: 'na1', siswa_id: 's1', mapel_id: 'm1', guru_id: 'p1', semester_id: 'sem1', rata_rata: 90, nilai_akhir: 90, created_at: now, updated_at: now },

@@ -22,7 +22,27 @@ import { Badge } from '@/components/ui/Badge';
 import { useToast } from '@/components/ui/Toast';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
-import type { Siswa, Kelas, Mapel, Semester, KehadiranStatus, GuruKelas, GuruMapel } from '@/lib/types';
+import type {
+  Siswa,
+  Kelas,
+  Mapel,
+  Semester,
+  KehadiranStatus,
+  KehadiranKeseluruhan,
+  GuruKelas,
+  GuruMapel,
+} from '@/lib/types';
+import {
+  EMPTY_KEHADIRAN_COUNTS,
+  MAX_MONTHLY_ATTENDANCE,
+  buildMonthlyCountsMap,
+  hasKehadiranKeseluruhanChanges,
+  parseMonthYearParams,
+  partitionKehadiranKeseluruhanSave,
+  resolveKeseluruhanKelasAccess,
+  sanitizeAttendanceCount,
+  type KehadiranCounts,
+} from '@/lib/kehadiran-keseluruhan';
 
 function InputKehadiranContent() {
   const supabase = useMemo(() => createClient(), []);
@@ -34,8 +54,10 @@ function InputKehadiranContent() {
   const urlType = searchParams.get('type');
   const urlKelasId = searchParams.get('kelasId');
   const urlMapelId = searchParams.get('mapelId');
+  const urlMonth = searchParams.get('month');
+  const urlYear = searchParams.get('year');
 
-  // Sub-Menu: 'mapel' (Kehadiran Wali Kelas per Mapel) | 'keseluruhan' (Kehadiran Keseluruhan tanpa Mapel)
+  // Sub-Menu: 'mapel' (Kehadiran per Mapel) | 'keseluruhan' (Kehadiran Keseluruhan bulanan S/I/A/D)
   const [subMode, setSubMode] = useState<'mapel' | 'keseluruhan'>(
     urlType === 'keseluruhan' ? 'keseluruhan' : 'mapel'
   );
@@ -43,6 +65,7 @@ function InputKehadiranContent() {
   const [activeSemester, setActiveSemester] = useState<Semester | null>(null);
   const [kelasList, setKelasList] = useState<Kelas[]>([]);
   const [selectedKelasId, setSelectedKelasId] = useState<string>(urlKelasId || '');
+  const [assignedKelasId, setAssignedKelasId] = useState<string | null>(null);
 
   // Mapel States
   const [mapelList, setMapelList] = useState<Mapel[]>([]);
@@ -63,15 +86,20 @@ function InputKehadiranContent() {
   const [dailyStatusMap, setDailyStatusMap] = useState<Record<string, KehadiranStatus | null>>({});
   const [initialDailyStatusMap, setInitialDailyStatusMap] = useState<Record<string, KehadiranStatus | null>>({});
 
-  // Grid Mode States
-  const now = new Date();
-  const [gridYear, setGridYear] = useState<number>(now.getFullYear());
-  const [gridMonth, setGridMonth] = useState<number>(now.getMonth() + 1); // 1-12
+  // Grid & Keseluruhan Month States
+  const initialPeriod = useMemo(() => parseMonthYearParams(urlMonth, urlYear), [urlMonth, urlYear]);
+  const [gridYear, setGridYear] = useState<number>(initialPeriod.year);
+  const [gridMonth, setGridMonth] = useState<number>(initialPeriod.month); // 1-12
   // Map: `${siswa_id}_${dateStr}` -> 'S' | 'I' | 'A' | 'D' | null
   const [gridStatusMap, setGridStatusMap] = useState<Record<string, KehadiranStatus | null>>({});
   const [initialGridStatusMap, setInitialGridStatusMap] = useState<Record<string, KehadiranStatus | null>>({});
   // Hovered day for vertical matrix column highlight
   const [hoveredDay, setHoveredDay] = useState<number | null>(null);
+
+  // Keseluruhan Numeric Monthly States
+  const [keseluruhanRecords, setKeseluruhanRecords] = useState<KehadiranKeseluruhan[]>([]);
+  const [keseluruhanCountsMap, setKeseluruhanCountsMap] = useState<Record<string, KehadiranCounts>>({});
+  const [initialKeseluruhanCountsMap, setInitialKeseluruhanCountsMap] = useState<Record<string, KehadiranCounts>>({});
 
   // 1. Initial metadata
   const initData = useCallback(async () => {
@@ -113,11 +141,16 @@ function InputKehadiranContent() {
             .single();
 
           if (guruKelasData) {
-            setSelectedKelasId((guruKelasData as GuruKelas).kelas_id);
-          } else if (urlKelasId) {
-            setSelectedKelasId(urlKelasId);
-          } else if (kData && kData.length > 0) {
-            setSelectedKelasId(kData[0].id);
+            const mappedKelasId = (guruKelasData as GuruKelas).kelas_id;
+            setAssignedKelasId(mappedKelasId);
+            setSelectedKelasId(mappedKelasId);
+          } else {
+            setAssignedKelasId(null);
+            if (urlKelasId) {
+              setSelectedKelasId(urlKelasId);
+            } else if (kData && kData.length > 0) {
+              setSelectedKelasId(kData[0].id);
+            }
           }
 
           // Teacher mapel mapping
@@ -158,15 +191,41 @@ function InputKehadiranContent() {
     }
   }, [supabase, user, isAdmin, urlKelasId, urlMapelId, toastError]);
 
+  const keseluruhanAccess = useMemo(
+    () =>
+      resolveKeseluruhanKelasAccess({
+        isAdmin,
+        kelasList,
+        assignedKelasId,
+        urlKelasId: isAdmin ? selectedKelasId || urlKelasId : null,
+      }),
+    [isAdmin, kelasList, assignedKelasId, selectedKelasId, urlKelasId]
+  );
+
+  const effectiveKelasId =
+    subMode === 'keseluruhan' ? keseluruhanAccess.selectedKelasId : selectedKelasId;
+
   // 2. Fetch students for class
   const fetchSiswa = useCallback(async () => {
-    if (!selectedKelasId || !activeSemester) return;
+    if (!activeSemester) return;
+
+    if (subMode === 'keseluruhan' && (!keseluruhanAccess.canAccess || !effectiveKelasId)) {
+      setSiswaList([]);
+      setKeseluruhanRecords([]);
+      setKeseluruhanCountsMap({});
+      setInitialKeseluruhanCountsMap({});
+      setLoading(false);
+      return;
+    }
+
+    if (!effectiveKelasId) return;
+
     setLoading(true);
     try {
       const { data, error } = await supabase
         .from('siswa')
         .select('*')
-        .eq('kelas_id', selectedKelasId)
+        .eq('kelas_id', effectiveKelasId)
         .eq('semester_id', activeSemester.id)
         .is('deleted_at', null)
         .order('nama', { ascending: true });
@@ -178,30 +237,23 @@ function InputKehadiranContent() {
     } finally {
       setLoading(false);
     }
-  }, [supabase, selectedKelasId, activeSemester, toastError]);
+  }, [supabase, activeSemester, subMode, keseluruhanAccess.canAccess, effectiveKelasId, toastError]);
 
   // 3. Fetch daily attendance records
   const fetchDailyAttendance = useCallback(async () => {
-    if (!activeSemester || !siswaList.length || !selectedDate) return;
-    if (subMode === 'mapel' && !selectedMapelId) return;
+    if (subMode !== 'mapel' || !activeSemester || !siswaList.length || !selectedDate || !selectedMapelId) return;
 
     try {
       const siswaIds = siswaList.map((s) => s.id);
-      let query = supabase
+      const { data, error } = await supabase
         .from('kehadiran')
         .select('*')
         .eq('tanggal', selectedDate)
+        .eq('mapel_id', selectedMapelId)
         .in('siswa_id', siswaIds)
         .eq('semester_id', activeSemester.id)
         .is('deleted_at', null);
 
-      if (subMode === 'mapel') {
-        query = query.eq('mapel_id', selectedMapelId);
-      } else {
-        query = query.is('mapel_id', null);
-      }
-
-      const { data, error } = await query;
       if (error) throw error;
 
       const map: Record<string, KehadiranStatus | null> = {};
@@ -224,30 +276,23 @@ function InputKehadiranContent() {
   }, [gridYear, gridMonth]);
 
   const fetchMonthlyAttendance = useCallback(async () => {
-    if (!activeSemester || !siswaList.length) return;
-    if (subMode === 'mapel' && !selectedMapelId) return;
+    if (subMode !== 'mapel' || !activeSemester || !siswaList.length || !selectedMapelId) return;
 
     try {
       const siswaIds = siswaList.map((s) => s.id);
       const startDate = `${gridYear}-${String(gridMonth).padStart(2, '0')}-01`;
       const endDate = `${gridYear}-${String(gridMonth).padStart(2, '0')}-${String(daysInMonth).padStart(2, '0')}`;
 
-      let query = supabase
+      const { data, error } = await supabase
         .from('kehadiran')
         .select('*')
         .gte('tanggal', startDate)
         .lte('tanggal', endDate)
+        .eq('mapel_id', selectedMapelId)
         .in('siswa_id', siswaIds)
         .eq('semester_id', activeSemester.id)
         .is('deleted_at', null);
 
-      if (subMode === 'mapel') {
-        query = query.eq('mapel_id', selectedMapelId);
-      } else {
-        query = query.is('mapel_id', null);
-      }
-
-      const { data, error } = await query;
       if (error) throw error;
 
       const map: Record<string, KehadiranStatus | null> = {};
@@ -262,23 +307,64 @@ function InputKehadiranContent() {
     }
   }, [supabase, activeSemester, siswaList, gridYear, gridMonth, daysInMonth, subMode, selectedMapelId, toastError]);
 
+  const fetchKeseluruhanAttendance = useCallback(async () => {
+    if (
+      subMode !== 'keseluruhan' ||
+      !activeSemester ||
+      !keseluruhanAccess.canAccess
+    ) {
+      return;
+    }
+
+    if (!siswaList.length) {
+      setKeseluruhanRecords([]);
+      setKeseluruhanCountsMap({});
+      setInitialKeseluruhanCountsMap({});
+      return;
+    }
+
+    try {
+      const siswaIds = siswaList.map((s) => s.id);
+      const { data, error } = await supabase
+        .from('kehadiran_keseluruhan')
+        .select('*')
+        .eq('semester_id', activeSemester.id)
+        .eq('tahun', gridYear)
+        .eq('bulan', gridMonth)
+        .in('siswa_id', siswaIds)
+        .is('deleted_at', null);
+
+      if (error) throw error;
+
+      const records = (data || []) as unknown as KehadiranKeseluruhan[];
+      const countsMap = buildMonthlyCountsMap(siswaList, records);
+      setKeseluruhanRecords(records);
+      setKeseluruhanCountsMap(countsMap);
+      setInitialKeseluruhanCountsMap(countsMap);
+    } catch (err: unknown) {
+      toastError('Gagal Memuat Presensi Bulanan', (err as Error).message);
+    }
+  }, [supabase, subMode, activeSemester, siswaList, keseluruhanAccess.canAccess, gridYear, gridMonth, toastError]);
+
   useEffect(() => {
     initData();
   }, [initData]);
 
   useEffect(() => {
-    if (selectedKelasId && activeSemester) {
+    if (activeSemester) {
       fetchSiswa();
     }
-  }, [selectedKelasId, activeSemester, fetchSiswa]);
+  }, [activeSemester, fetchSiswa]);
 
   useEffect(() => {
-    if (mode === 'daily') {
+    if (subMode === 'keseluruhan') {
+      fetchKeseluruhanAttendance();
+    } else if (mode === 'daily') {
       fetchDailyAttendance();
     } else {
       fetchMonthlyAttendance();
     }
-  }, [mode, subMode, selectedMapelId, fetchDailyAttendance, fetchMonthlyAttendance]);
+  }, [mode, subMode, selectedMapelId, fetchDailyAttendance, fetchMonthlyAttendance, fetchKeseluruhanAttendance]);
 
   // Check if there are unsaved changes
   const hasDailyChanges = useMemo(() => {
@@ -304,7 +390,99 @@ function InputKehadiranContent() {
     return false;
   }, [siswaList, daysInMonth, gridYear, gridMonth, gridStatusMap, initialGridStatusMap]);
 
-  const hasChanges = mode === 'daily' ? hasDailyChanges : hasGridChanges;
+  const hasKeseluruhanChanges = useMemo(() => {
+    if (!siswaList.length) return false;
+    return hasKehadiranKeseluruhanChanges(
+      siswaList.map((s) => s.id),
+      keseluruhanCountsMap,
+      initialKeseluruhanCountsMap
+    );
+  }, [siswaList, keseluruhanCountsMap, initialKeseluruhanCountsMap]);
+
+  const hasChanges =
+    subMode === 'keseluruhan'
+      ? hasKeseluruhanChanges
+      : mode === 'daily'
+      ? hasDailyChanges
+      : hasGridChanges;
+
+  const handleKeseluruhanCountChange = (
+    siswaId: string,
+    field: keyof KehadiranCounts,
+    rawValue: string
+  ) => {
+    const sanitized = sanitizeAttendanceCount(rawValue);
+    setKeseluruhanCountsMap((prev) => ({
+      ...prev,
+      [siswaId]: {
+        ...(prev[siswaId] || EMPTY_KEHADIRAN_COUNTS),
+        [field]: sanitized,
+      },
+    }));
+  };
+
+  const handleSaveKeseluruhan = async () => {
+    if (!activeSemester || !siswaList.length || !keseluruhanAccess.canEdit) return;
+    setSaving(true);
+
+    try {
+      const nowIso = new Date().toISOString();
+      const { toInsert, toUpdate, toSoftDeleteIds } = partitionKehadiranKeseluruhanSave({
+        siswaIds: siswaList.map((s) => s.id),
+        countsMap: keseluruhanCountsMap,
+        existingRecords: keseluruhanRecords,
+        semesterId: activeSemester.id,
+        tahun: gridYear,
+        bulan: gridMonth,
+        nowIso,
+      });
+
+      if (toSoftDeleteIds.length > 0) {
+        const { error: deleteError } = await supabase
+          .from('kehadiran_keseluruhan')
+          .update({ deleted_at: nowIso, updated_at: nowIso })
+          .in('id', toSoftDeleteIds);
+        if (deleteError) throw deleteError;
+      }
+
+      if (toUpdate.length > 0) {
+        const updateResults = await Promise.all(
+          toUpdate.map((item) =>
+            supabase
+              .from('kehadiran_keseluruhan')
+              .update({
+                sakit: item.sakit,
+                izin: item.izin,
+                alpa: item.alpa,
+                dispen: item.dispen,
+                updated_at: item.updated_at,
+              })
+              .eq('id', item.id)
+          )
+        );
+        const failedUpdate = updateResults.find((res) => res.error);
+        if (failedUpdate?.error) throw failedUpdate.error;
+      }
+
+      if (toInsert.length > 0) {
+        const { error: insertError } = await supabase
+          .from('kehadiran_keseluruhan')
+          .insert(toInsert);
+        if (insertError) throw insertError;
+      }
+
+      const monthLabel = new Intl.DateTimeFormat('id-ID', {
+        month: 'long',
+        year: 'numeric',
+      }).format(new Date(gridYear, gridMonth - 1, 1));
+      toastSuccess('Berhasil Disimpan', `Presensi keseluruhan ${monthLabel} telah diperbarui.`);
+      await fetchKeseluruhanAttendance();
+    } catch (err: unknown) {
+      toastError('Gagal Menyimpan Presensi', (err as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  };
 
   // Handle daily status toggle
   const handleDailyStatusChange = (siswaId: string, status: KehadiranStatus | null) => {
@@ -493,14 +671,14 @@ function InputKehadiranContent() {
   return (
     <div className="space-y-6">
       {/* Sub-Menu Tabs Switcher */}
-      <div className="flex bg-slate-100 p-1.5 rounded-2xl max-w-lg border border-slate-200/80">
+      <div className="flex bg-slate-100 dark:bg-slate-800 p-1.5 rounded-2xl max-w-lg border border-slate-200/80 dark:border-slate-700/80">
         <button
           type="button"
           onClick={() => setSubMode('mapel')}
           className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
             subMode === 'mapel'
-              ? 'bg-white text-blue-600 shadow-sm'
-              : 'text-slate-600 hover:text-slate-900'
+              ? 'bg-white dark:bg-slate-700 text-[#4682b4] dark:text-[#6ba3ce] shadow-sm'
+              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
           }`}
         >
           <BookOpen className="w-4 h-4 shrink-0" />
@@ -511,8 +689,8 @@ function InputKehadiranContent() {
           onClick={() => setSubMode('keseluruhan')}
           className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
             subMode === 'keseluruhan'
-              ? 'bg-white text-blue-600 shadow-sm'
-              : 'text-slate-600 hover:text-slate-900'
+              ? 'bg-white dark:bg-slate-700 text-[#4682b4] dark:text-[#6ba3ce] shadow-sm'
+              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
           }`}
         >
           <Layers className="w-4 h-4 shrink-0" />
@@ -525,55 +703,58 @@ function InputKehadiranContent() {
         <div className="flex items-center gap-3">
           <Link
             href="/kehadiran"
-            className="p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 transition"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition"
             title="Kembali ke Rekap Kehadiran"
+            aria-label="Kembali ke Rekap Kehadiran"
           >
             <ArrowLeft className="w-5 h-5" />
           </Link>
           <div>
             <div className="flex items-center gap-2">
-              <div className="p-2 bg-blue-50 text-blue-600 rounded-xl">
+              <div className="p-2 bg-[#4682b4]/10 dark:bg-[#4682b4]/20 text-[#4682b4] dark:text-[#6ba3ce] rounded-xl">
                 <CalendarCheck2 className="w-5 h-5" />
               </div>
-              <h1 className="text-xl font-bold text-slate-900">
+              <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100">
                 {subMode === 'mapel' ? 'Input Kehadiran Mapel' : 'Input Kehadiran Keseluruhan'}
               </h1>
             </div>
-            <p className="text-xs text-slate-500 mt-1">
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
               {subMode === 'mapel'
                 ? `Catat absensi ketidakhadiran khusus mapel ${currentMapelName || ''}.`
-                : 'Catat absensi ketidakhadiran siswa umum (tanpa mapel).'}
+                : 'Masukkan jumlah ketidakhadiran (S, I, A, D) per siswa untuk bulan terpilih.'}
             </p>
           </div>
         </div>
 
-        {/* Mode Switcher (Harian vs Grid) */}
-        <div className="flex bg-slate-200/80 p-1 rounded-xl">
-          <button
-            type="button"
-            onClick={() => setMode('daily')}
-            className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold transition cursor-pointer ${
-              mode === 'daily'
-                ? 'bg-white text-blue-600 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <CalendarIcon className="w-4 h-4" />
-            <span>Harian (Per Tanggal)</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setMode('grid')}
-            className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold transition cursor-pointer ${
-              mode === 'grid'
-                ? 'bg-white text-blue-600 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <Grid className="w-4 h-4" />
-            <span>Grid Bulanan</span>
-          </button>
-        </div>
+        {/* Mode Switcher (Harian vs Grid) only for Mapel */}
+        {subMode === 'mapel' && (
+          <div className="flex bg-slate-200/80 dark:bg-slate-800 p-1 rounded-xl">
+            <button
+              type="button"
+              onClick={() => setMode('daily')}
+              className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                mode === 'daily'
+                  ? 'bg-white dark:bg-slate-900 text-[#4682b4] dark:text-[#6ba3ce] shadow-xs'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
+              }`}
+            >
+              <CalendarIcon className="w-4 h-4" />
+              <span>Harian (Per Tanggal)</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode('grid')}
+              className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                mode === 'grid'
+                  ? 'bg-white dark:bg-slate-900 text-[#4682b4] dark:text-[#6ba3ce] shadow-xs'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
+              }`}
+            >
+              <Grid className="w-4 h-4" />
+              <span>Grid Bulanan</span>
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Filter Bar */}
@@ -583,15 +764,29 @@ function InputKehadiranContent() {
           <div className="flex items-center gap-2">
             <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">Kelas:</span>
             <div className="w-36">
-              <Select
-                aria-label="Pilih Kelas"
-                value={selectedKelasId}
-                onChange={(e) => setSelectedKelasId(e.target.value)}
-                options={kelasList.map((k) => ({
-                  value: k.id,
-                  label: k.nama,
-                }))}
-              />
+              {subMode === 'keseluruhan' ? (
+                <Select
+                  aria-label="Pilih Kelas"
+                  value={effectiveKelasId}
+                  disabled={!isAdmin}
+                  placeholder={!isAdmin && !keseluruhanAccess.canAccess ? 'Belum ditugaskan' : undefined}
+                  onChange={(e) => setSelectedKelasId(e.target.value)}
+                  options={keseluruhanAccess.availableKelas.map((k) => ({
+                    value: k.id,
+                    label: k.nama,
+                  }))}
+                />
+              ) : (
+                <Select
+                  aria-label="Pilih Kelas"
+                  value={selectedKelasId}
+                  onChange={(e) => setSelectedKelasId(e.target.value)}
+                  options={kelasList.map((k) => ({
+                    value: k.id,
+                    label: k.nama,
+                  }))}
+                />
+              )}
             </div>
           </div>
 
@@ -620,22 +815,24 @@ function InputKehadiranContent() {
           )}
 
           {/* Date or Month Picker */}
-          {mode === 'daily' ? (
+          {subMode === 'mapel' && mode === 'daily' ? (
             <div className="flex items-center gap-2">
-              <span className="text-xs font-semibold text-slate-600">Tanggal:</span>
+              <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">Tanggal:</span>
               <input
                 type="date"
+                aria-label="Pilih Tanggal"
                 value={selectedDate}
                 onChange={(e) => setSelectedDate(e.target.value)}
-                className="bg-slate-50 border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                className="min-h-[44px] bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-1.5 text-xs font-medium text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#4682b4]/30"
               />
             </div>
           ) : (
             <div className="flex items-center gap-2">
-              <span className="text-xs font-semibold text-slate-600">Bulan:</span>
+              <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">Bulan:</span>
               <div className="flex items-center gap-1">
                 <button
                   type="button"
+                  aria-label="Bulan sebelumnya"
                   onClick={() => {
                     if (gridMonth === 1) {
                       setGridMonth(12);
@@ -644,17 +841,18 @@ function InputKehadiranContent() {
                       setGridMonth((m) => m - 1);
                     }
                   }}
-                  className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-600"
+                  className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer"
                 >
                   <ChevronLeft className="w-4 h-4" />
                 </button>
-                <span className="text-xs font-bold text-slate-800 px-2">
+                <span className="text-xs font-bold text-slate-800 dark:text-slate-200 px-2">
                   {new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric' }).format(
                     new Date(gridYear, gridMonth - 1, 1)
                   )}
                 </span>
                 <button
                   type="button"
+                  aria-label="Bulan berikutnya"
                   onClick={() => {
                     if (gridMonth === 12) {
                       setGridMonth(1);
@@ -663,7 +861,7 @@ function InputKehadiranContent() {
                       setGridMonth((m) => m + 1);
                     }
                   }}
-                  className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-600"
+                  className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer"
                 >
                   <ChevronRight className="w-4 h-4" />
                 </button>
@@ -674,7 +872,7 @@ function InputKehadiranContent() {
 
         {/* Action Buttons */}
         <div className="flex items-center gap-2">
-          {mode === 'daily' && (
+          {subMode === 'mapel' && mode === 'daily' && (
             <Button
               variant="outline"
               size="sm"
@@ -689,17 +887,250 @@ function InputKehadiranContent() {
             variant="primary"
             size="sm"
             isLoading={saving}
-            disabled={!hasChanges || loading || siswaList.length === 0}
+            disabled={
+              !hasChanges ||
+              loading ||
+              siswaList.length === 0 ||
+              (subMode === 'keseluruhan' && !keseluruhanAccess.canEdit)
+            }
             leftIcon={<Save className="w-4 h-4" />}
-            onClick={mode === 'daily' ? handleSaveDaily : handleSaveGrid}
+            onClick={
+              subMode === 'keseluruhan'
+                ? handleSaveKeseluruhan
+                : mode === 'daily'
+                ? handleSaveDaily
+                : handleSaveGrid
+            }
           >
             Simpan Presensi
           </Button>
         </div>
       </div>
 
+      {/* KESELURUHAN NUMERIC MONTHLY INPUT */}
+      {subMode === 'keseluruhan' && (
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-xs">
+          <div className="p-4 bg-slate-50/80 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+              Daftar Siswa ({siswaList.length})
+            </span>
+            <span className="text-xs text-slate-500 dark:text-slate-400">
+              Isi angka jumlah hari (0 sampai {MAX_MONTHLY_ATTENDANCE}) untuk S, I, A, D bulan terpilih.
+            </span>
+          </div>
+
+          {!loading && !keseluruhanAccess.canAccess ? (
+            <div className="p-10 text-center text-slate-600 dark:text-slate-300 text-sm">
+              Anda belum ditugaskan sebagai Wali Kelas pada semester aktif. Hubungi Admin untuk penugasan kelas binaan.
+            </div>
+          ) : loading ? (
+            <div className="p-10 text-center text-slate-500 dark:text-slate-400 text-sm">
+              Memuat daftar siswa dan presensi bulanan...
+            </div>
+          ) : siswaList.length === 0 ? (
+            <div className="p-10 text-center text-slate-500 dark:text-slate-400 text-sm">
+              Belum ada siswa di kelas ini.
+            </div>
+          ) : (
+            <>
+              {/* Mobile card layout (<md) */}
+              <div className="md:hidden divide-y divide-slate-100 dark:divide-slate-800">
+                {siswaList.map((siswa, idx) => {
+                  const counts = keseluruhanCountsMap[siswa.id] || EMPTY_KEHADIRAN_COUNTS;
+                  const total = counts.sakit + counts.izin + counts.alpa + counts.dispen;
+
+                  return (
+                    <div key={siswa.id} className="p-4 space-y-3">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
+                            {idx + 1}. {siswa.nama}
+                          </p>
+                          <p className="text-xs font-mono text-slate-500 dark:text-slate-400">
+                            NIS: {siswa.nis}
+                            {siswa.nisn ? ` | NISN: ${siswa.nisn}` : ''}
+                          </p>
+                        </div>
+                        <span className="shrink-0 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 tabular-nums">
+                          {total} hari
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                        <label className="flex flex-col gap-1">
+                          <span className="text-xs font-semibold text-amber-700 dark:text-amber-300">
+                            Sakit (S)
+                          </span>
+                          <input
+                            type="number"
+                            inputMode="numeric"
+                            min={0}
+                            max={MAX_MONTHLY_ATTENDANCE}
+                            step={1}
+                            value={counts.sakit}
+                            onChange={(e) => handleKeseluruhanCountChange(siswa.id, 'sakit', e.target.value)}
+                            aria-label={`Jumlah Sakit (S) untuk ${siswa.nama}`}
+                            className="min-h-[44px] w-full rounded-lg border border-amber-200 dark:border-amber-800/80 bg-amber-50/40 dark:bg-slate-800 px-3 py-2 text-sm font-bold text-center text-slate-900 dark:text-slate-100 tabular-nums focus:outline-none focus:ring-2 focus:ring-[#4682b4]"
+                          />
+                        </label>
+
+                        <label className="flex flex-col gap-1">
+                          <span className="text-xs font-semibold text-[#4682b4] dark:text-[#6ba3ce]">
+                            Izin (I)
+                          </span>
+                          <input
+                            type="number"
+                            inputMode="numeric"
+                            min={0}
+                            max={MAX_MONTHLY_ATTENDANCE}
+                            step={1}
+                            value={counts.izin}
+                            onChange={(e) => handleKeseluruhanCountChange(siswa.id, 'izin', e.target.value)}
+                            aria-label={`Jumlah Izin (I) untuk ${siswa.nama}`}
+                            className="min-h-[44px] w-full rounded-lg border border-sky-200 dark:border-sky-800/80 bg-sky-50/40 dark:bg-slate-800 px-3 py-2 text-sm font-bold text-center text-slate-900 dark:text-slate-100 tabular-nums focus:outline-none focus:ring-2 focus:ring-[#4682b4]"
+                          />
+                        </label>
+
+                        <label className="flex flex-col gap-1">
+                          <span className="text-xs font-semibold text-rose-700 dark:text-rose-300">
+                            Alpa (A)
+                          </span>
+                          <input
+                            type="number"
+                            inputMode="numeric"
+                            min={0}
+                            max={MAX_MONTHLY_ATTENDANCE}
+                            step={1}
+                            value={counts.alpa}
+                            onChange={(e) => handleKeseluruhanCountChange(siswa.id, 'alpa', e.target.value)}
+                            aria-label={`Jumlah Alpa (A) untuk ${siswa.nama}`}
+                            className="min-h-[44px] w-full rounded-lg border border-rose-200 dark:border-rose-800/80 bg-rose-50/40 dark:bg-slate-800 px-3 py-2 text-sm font-bold text-center text-slate-900 dark:text-slate-100 tabular-nums focus:outline-none focus:ring-2 focus:ring-[#4682b4]"
+                          />
+                        </label>
+
+                        <label className="flex flex-col gap-1">
+                          <span className="text-xs font-semibold text-teal-700 dark:text-teal-300">
+                            Dispen (D)
+                          </span>
+                          <input
+                            type="number"
+                            inputMode="numeric"
+                            min={0}
+                            max={MAX_MONTHLY_ATTENDANCE}
+                            step={1}
+                            value={counts.dispen}
+                            onChange={(e) => handleKeseluruhanCountChange(siswa.id, 'dispen', e.target.value)}
+                            aria-label={`Jumlah Dispen (D) untuk ${siswa.nama}`}
+                            className="min-h-[44px] w-full rounded-lg border border-teal-200 dark:border-teal-800/80 bg-teal-50/40 dark:bg-slate-800 px-3 py-2 text-sm font-bold text-center text-slate-900 dark:text-slate-100 tabular-nums focus:outline-none focus:ring-2 focus:ring-[#4682b4]"
+                          />
+                        </label>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Desktop table layout (>=md) */}
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full text-sm text-left border-collapse">
+                  <thead className="bg-slate-50 dark:bg-slate-800/80 text-xs font-semibold text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-800">
+                    <tr>
+                      <th className="py-3 px-4 w-14">No</th>
+                      <th className="py-3 px-4 w-32">NISN</th>
+                      <th className="py-3 px-4 w-28">NIS</th>
+                      <th className="py-3 px-4">Nama Siswa</th>
+                      <th className="py-3 px-3 text-center w-24 text-amber-700 dark:text-amber-300">Sakit (S)</th>
+                      <th className="py-3 px-3 text-center w-24 text-[#4682b4] dark:text-[#6ba3ce]">Izin (I)</th>
+                      <th className="py-3 px-3 text-center w-24 text-rose-700 dark:text-rose-300">Alpa (A)</th>
+                      <th className="py-3 px-3 text-center w-24 text-teal-700 dark:text-teal-300">Dispen (D)</th>
+                      <th className="py-3 px-4 text-center w-24">Total</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {siswaList.map((siswa, idx) => {
+                      const counts = keseluruhanCountsMap[siswa.id] || EMPTY_KEHADIRAN_COUNTS;
+                      const total = counts.sakit + counts.izin + counts.alpa + counts.dispen;
+
+                      return (
+                        <tr key={siswa.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
+                          <td className="py-3 px-4 font-semibold text-slate-500 dark:text-slate-400">{idx + 1}</td>
+                          <td className="py-3 px-4 font-mono text-xs text-slate-600 dark:text-slate-400">
+                            {siswa.nisn || '-'}
+                          </td>
+                          <td className="py-3 px-4 font-mono text-xs font-semibold text-slate-700 dark:text-slate-300">
+                            {siswa.nis}
+                          </td>
+                          <td className="py-3 px-4 font-semibold text-slate-900 dark:text-slate-100">
+                            {siswa.nama}
+                          </td>
+                          <td className="py-2.5 px-3 text-center">
+                            <input
+                              type="number"
+                              inputMode="numeric"
+                              min={0}
+                              max={MAX_MONTHLY_ATTENDANCE}
+                              step={1}
+                              value={counts.sakit}
+                              onChange={(e) => handleKeseluruhanCountChange(siswa.id, 'sakit', e.target.value)}
+                              aria-label={`Jumlah Sakit (S) untuk ${siswa.nama}`}
+                              className="w-20 min-h-[44px] rounded-lg border border-amber-200 dark:border-amber-800/80 bg-white dark:bg-slate-800 px-2 py-1.5 text-sm font-bold text-center text-slate-900 dark:text-slate-100 tabular-nums focus:outline-none focus:ring-2 focus:ring-[#4682b4]"
+                            />
+                          </td>
+                          <td className="py-2.5 px-3 text-center">
+                            <input
+                              type="number"
+                              inputMode="numeric"
+                              min={0}
+                              max={MAX_MONTHLY_ATTENDANCE}
+                              step={1}
+                              value={counts.izin}
+                              onChange={(e) => handleKeseluruhanCountChange(siswa.id, 'izin', e.target.value)}
+                              aria-label={`Jumlah Izin (I) untuk ${siswa.nama}`}
+                              className="w-20 min-h-[44px] rounded-lg border border-sky-200 dark:border-sky-800/80 bg-white dark:bg-slate-800 px-2 py-1.5 text-sm font-bold text-center text-slate-900 dark:text-slate-100 tabular-nums focus:outline-none focus:ring-2 focus:ring-[#4682b4]"
+                            />
+                          </td>
+                          <td className="py-2.5 px-3 text-center">
+                            <input
+                              type="number"
+                              inputMode="numeric"
+                              min={0}
+                              max={MAX_MONTHLY_ATTENDANCE}
+                              step={1}
+                              value={counts.alpa}
+                              onChange={(e) => handleKeseluruhanCountChange(siswa.id, 'alpa', e.target.value)}
+                              aria-label={`Jumlah Alpa (A) untuk ${siswa.nama}`}
+                              className="w-20 min-h-[44px] rounded-lg border border-rose-200 dark:border-rose-800/80 bg-white dark:bg-slate-800 px-2 py-1.5 text-sm font-bold text-center text-slate-900 dark:text-slate-100 tabular-nums focus:outline-none focus:ring-2 focus:ring-[#4682b4]"
+                            />
+                          </td>
+                          <td className="py-2.5 px-3 text-center">
+                            <input
+                              type="number"
+                              inputMode="numeric"
+                              min={0}
+                              max={MAX_MONTHLY_ATTENDANCE}
+                              step={1}
+                              value={counts.dispen}
+                              onChange={(e) => handleKeseluruhanCountChange(siswa.id, 'dispen', e.target.value)}
+                              aria-label={`Jumlah Dispen (D) untuk ${siswa.nama}`}
+                              className="w-20 min-h-[44px] rounded-lg border border-teal-200 dark:border-teal-800/80 bg-white dark:bg-slate-800 px-2 py-1.5 text-sm font-bold text-center text-slate-900 dark:text-slate-100 tabular-nums focus:outline-none focus:ring-2 focus:ring-[#4682b4]"
+                            />
+                          </td>
+                          <td className="py-3 px-4 text-center font-bold text-slate-800 dark:text-slate-200 tabular-nums">
+                            {total} hari
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
       {/* MODE 1: DAILY VIEW */}
-      {mode === 'daily' && (
+      {subMode === 'mapel' && mode === 'daily' && (
         <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
           <div className="p-4 bg-slate-50/80 border-b border-slate-200 flex items-center justify-between">
             <span className="text-xs font-bold uppercase tracking-wider text-slate-600">
@@ -813,7 +1244,7 @@ function InputKehadiranContent() {
       )}
 
       {/* MODE 2: MONTHLY GRID MATRIX VIEW */}
-      {mode === 'grid' && (
+      {subMode === 'mapel' && mode === 'grid' && (
         <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
           <div className="p-4 bg-slate-50/80 border-b border-slate-200 flex items-center justify-between">
             <span className="text-xs font-bold uppercase tracking-wider text-slate-600">

@@ -1,5 +1,13 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import type { Siswa, Kelas, Mapel, KomponenNilai, Kehadiran, Profile } from '@/lib/types';
+import type {
+  Siswa,
+  Kelas,
+  Mapel,
+  KomponenNilai,
+  Kehadiran,
+  KehadiranKeseluruhan,
+  Profile,
+} from '@/lib/types';
 
 describe('Soft Delete Data Integrity & Filter Logic', () => {
   it('should distinguish active records from soft-deleted records', () => {
@@ -87,9 +95,23 @@ describe('Soft Delete Data Integrity & Filter Logic', () => {
       deleted_at: '2026-08-23T12:00:00.000Z',
     };
 
+    const kehadiranKeseluruhan: KehadiranKeseluruhan = {
+      id: 'kk1',
+      siswa_id: 's1',
+      semester_id: 'sem1',
+      tahun: 2026,
+      bulan: 12,
+      sakit: 1,
+      izin: 0,
+      alpa: 0,
+      dispen: 0,
+      deleted_at: '2026-12-15T12:00:00.000Z',
+    };
+
     expect(profile.deleted_at).toBeDefined();
     expect(mapel.deleted_at).toBeDefined();
     expect(komponen.deleted_at).toBeDefined();
     expect(kehadiran.deleted_at).toBeDefined();
+    expect(kehadiranKeseluruhan.deleted_at).toBeDefined();
   });
 });

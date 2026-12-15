@@ -1,0 +1,25 @@
+# Changelog 15-12-2026
+
+## Versi 0.3.34
+### Rombak Fitur Kehadiran Keseluruhan (Input Angka Bulanan S/I/A/D & Isolasi Akses Wali Kelas)
+- **Skema Database & Keamanan RLS (`supabase/migrations/20261215000001_add_kehadiran_keseluruhan_table.sql`, `supabase/schema.sql`, `src/lib/types.ts`)**:
+  - Menambahkan tabel baru `public.kehadiran_keseluruhan` untuk menyimpan angka ketidakhadiran bulanan (`sakit`, `izin`, `alpa`, `dispen` integer `0..31`) per `siswa_id`, `semester_id`, `tahun`, dan `bulan` lengkap dengan `created_at`, `updated_at` (trigger `handle_updated_at()`), serta soft-delete (`deleted_at`).
+  - Menambahkan partial unique index `uq_kehadiran_keseluruhan_siswa_periode` untuk record aktif (`where deleted_at is null`).
+  - Menerapkan Row Level Security (RLS) ketat pada `kehadiran_keseluruhan`: hanya Admin dan Wali Kelas terdaftar di `guru_kelas` aktif (`deleted_at is null`) yang dapat melihat atau mengubah data siswa kelas binaannya.
+  - Menambahkan interface TypeScript `KehadiranKeseluruhan` pada `src/lib/types.ts`.
+- **Helper Murni Logika Presensi Keseluruhan (`src/lib/kehadiran-keseluruhan.ts`)**:
+  - Menambahkan `sanitizeAttendanceCount` (validasi batas `0..31`), `parseMonthYearParams`, `resolveKeseluruhanKelasAccess`, `buildMonthlyCountsMap`, `hasKehadiranKeseluruhanChanges`, `aggregateKehadiranKeseluruhan`, `sumKehadiranKeseluruhanTotals`, serta `partitionKehadiranKeseluruhanSave` (partisi insert, update, dan soft-delete ketika nilai dikembalikan ke `0` agar aman dari error Postgres `42P10`).
+- **Halaman Rekap Kehadiran (`/kehadiran`)**:
+  - Tab `Kehadiran Keseluruhan` membaca data dari `kehadiran_keseluruhan` (mode `Rekap Bulanan` memfilter `tahun` & `bulan`, mode `Keseluruhan Semester` menjumlahkan seluruh bulan aktif di semester berjalan).
+  - Mengunci pemilih kelas untuk non-admin hanya pada kelas yang diampu di `guru_kelas` (Admin tetap bebas memilih seluruh kelas). Menampilkan empty state informatif dan menonaktifkan tombol `Input Presensi` serta `Unduh Excel` bila guru belum ditugaskan sebagai wali kelas.
+  - Menghilangkan kolom `Aksi` dan modal riwayat tanggal khusus pada tab `Kehadiran Keseluruhan` karena data berbentuk angka ringkasan bulanan.
+- **Halaman Input Kehadiran (`/kehadiran/input?type=keseluruhan`)**:
+  - Mengganti antarmuka Harian/Grid Bulanan dan tombol `Semua Hadir` pada mode `Kehadiran Keseluruhan` menjadi input angka langsung untuk `Sakit (S)`, `Izin (I)`, `Alpa (A)`, dan `Dispen (D)` per bulan.
+  - Mobile-first reflow: tampilan kartu per siswa dengan grid `2x2` (`sm:grid-cols-4`) di layar kecil/tablet (`<md`) dan tabel terstruktur di desktop (`>=md`), target sentuh minimal `44x44px`, label aksesibilitas `aria-label` per siswa & status, live total absen, dukungan dark mode, serta tombol `Simpan Presensi` berbasis dirty-state.
+  - Mengunci pemilihan kelas untuk Wali Kelas serta mengabaikan manipulasi query parameter `kelasId` pada URL oleh non-admin.
+- **Sinkronisasi Dashboard & Supervisi Admin (`/dashboard`, `/admin/data`)**:
+  - Kartu ringkasan absensi bulan ini pada `/dashboard` disinkronkan membaca `kehadiran_keseluruhan`.
+  - Tab Kehadiran pada `/admin/data` disinkronkan menjumlahkan `kehadiran_keseluruhan` semester aktif dengan tautan `Edit Presensi` ke `/kehadiran/input?type=keseluruhan&kelasId=...`.
+- **Testing & Dokumentasi**:
+  - Menambahkan unit test `tests/lib/kehadiran-keseluruhan.test.ts` (13 tests) dan component test `tests/components/kehadiran-keseluruhan.test.tsx` (6 tests), serta memperbarui `tests/supabase/rls-security-schema.test.ts`, `tests/lib/soft-delete.test.ts`, dan `tests/lib/timestamps.test.ts`.
+  - Memperbarui `doc/PRD.md` pada bagian Kehadiran, Dashboard, Menu Admin, Data Safety, Strategi Testing, UI/UX, dan Hardening Keamanan.

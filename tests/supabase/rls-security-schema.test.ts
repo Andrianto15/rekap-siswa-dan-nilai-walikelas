@@ -85,4 +85,50 @@ describe('Database Security Schema & Migration (SEC-01 to SEC-04)', () => {
       expect(migrationContent).toMatch(/guru_kelas/);
     });
   });
+
+  describe('kehadiran_keseluruhan table & RLS security', () => {
+    const kkMigrationPath = path.join(
+      rootDir,
+      'supabase/migrations/20261215000001_add_kehadiran_keseluruhan_table.sql'
+    );
+
+    it('migration file must exist', () => {
+      expect(fs.existsSync(kkMigrationPath)).toBe(true);
+    });
+
+    it('defines kehadiran_keseluruhan table, constraints, partial unique index, trigger, and RLS in migration and schema.sql', () => {
+      const kkMigration = fs.existsSync(kkMigrationPath)
+        ? fs.readFileSync(kkMigrationPath, 'utf-8')
+        : '';
+      const schemaContent = fs.readFileSync(schemaPath, 'utf-8');
+
+      for (const sql of [kkMigration, schemaContent]) {
+        expect(sql).toMatch(/create table if not exists public\.kehadiran_keseluruhan/i);
+        expect(sql).toMatch(/sakit\s+int\s+not\s+null\s+default\s+0\s+check\s*\(\s*sakit\s*>=\s*0\s+and\s+sakit\s*<=\s*31\s*\)/i);
+        expect(sql).toMatch(/izin\s+int\s+not\s+null\s+default\s+0\s+check\s*\(\s*izin\s*>=\s*0\s+and\s+izin\s*<=\s*31\s*\)/i);
+        expect(sql).toMatch(/alpa\s+int\s+not\s+null\s+default\s+0\s+check\s*\(\s*alpa\s*>=\s*0\s+and\s+alpa\s*<=\s*31\s*\)/i);
+        expect(sql).toMatch(/dispen\s+int\s+not\s+null\s+default\s+0\s+check\s*\(\s*dispen\s*>=\s*0\s+and\s+dispen\s*<=\s*31\s*\)/i);
+        expect(sql).toMatch(/uq_kehadiran_keseluruhan_siswa_periode/i);
+        expect(sql).toMatch(/set_kehadiran_keseluruhan_updated_at/i);
+        expect(sql).toMatch(/alter table public\.kehadiran_keseluruhan enable row level security/i);
+      }
+    });
+
+    it('restricts kehadiran_keseluruhan access strictly to admin or assigned wali kelas without using (true)', () => {
+      const kkMigration = fs.existsSync(kkMigrationPath)
+        ? fs.readFileSync(kkMigrationPath, 'utf-8')
+        : '';
+      const schemaContent = fs.readFileSync(schemaPath, 'utf-8');
+
+      const openSelect = /on\s+public\.kehadiran_keseluruhan[^;]*using\s*\(\s*true\s*\)/i;
+      expect(kkMigration).not.toMatch(openSelect);
+      expect(schemaContent).not.toMatch(openSelect);
+
+      expect(kkMigration).toMatch(/public\.is_admin\(\)/i);
+      expect(kkMigration).toMatch(/public\.guru_kelas/i);
+      expect(kkMigration).toMatch(/deleted_at\s+is\s+null/i);
+      expect(schemaContent).toMatch(/Kehadiran keseluruhan viewable by admin or wali kelas/i);
+      expect(schemaContent).toMatch(/Kehadiran keseluruhan manageable by admin or wali kelas/i);
+    });
+  });
 });

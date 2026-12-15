@@ -21,7 +21,8 @@ import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
 import { Badge } from '@/components/ui/Badge';
 import { useToast } from '@/components/ui/Toast';
-import type { Semester, Kelas, Mapel, GuruKelas, GuruMapel, Kehadiran } from '@/lib/types';
+import type { Semester, Kelas, Mapel, GuruKelas, GuruMapel, KehadiranKeseluruhan } from '@/lib/types';
+import { sumKehadiranKeseluruhanTotals } from '@/lib/kehadiran-keseluruhan';
 
 export default function DashboardPage() {
   const supabase = useMemo(() => createClient(), []);
@@ -112,32 +113,25 @@ export default function DashboardPage() {
 
             setStudentCount(sCount || 0);
 
-            // Current month attendance records
+            // Current month attendance records from kehadiran_keseluruhan
             if (sData && sData.length > 0) {
               const now = new Date();
               const year = now.getFullYear();
               const month = now.getMonth() + 1;
-              const daysInMonth = new Date(year, month, 0).getDate();
-              const startDate = `${year}-${String(month).padStart(2, '0')}-01`;
-              const endDate = `${year}-${String(month).padStart(2, '0')}-${String(daysInMonth).padStart(2, '0')}`;
 
               const sIds = sData.map((s) => s.id);
               const { data: attData } = await supabase
-                .from('kehadiran')
+                .from('kehadiran_keseluruhan')
                 .select('*')
                 .eq('semester_id', semData.id)
-                .gte('tanggal', startDate)
-                .lte('tanggal', endDate)
+                .eq('tahun', year)
+                .eq('bulan', month)
                 .in('siswa_id', sIds)
                 .is('deleted_at', null);
 
-              const records = (attData || []) as unknown as Kehadiran[];
-              setMonthlyAbsences({
-                sakit: records.filter((r) => r.status === 'S').length,
-                izin: records.filter((r) => r.status === 'I').length,
-                alpa: records.filter((r) => r.status === 'A').length,
-                dispen: records.filter((r) => r.status === 'D').length,
-              });
+              setMonthlyAbsences(
+                sumKehadiranKeseluruhanTotals((attData || []) as unknown as KehadiranKeseluruhan[])
+              );
             }
           }
 

@@ -144,6 +144,25 @@ create unique index if not exists uq_kehadiran_siswa_tanggal_general on public.k
 create unique index if not exists uq_kehadiran_siswa_mapel_tanggal on public.kehadiran (siswa_id, mapel_id, tanggal) where deleted_at is null and mapel_id is not null;
 
 -- ------------------------------------------------------------------------------
+-- 6b. Kehadiran Keseluruhan (Numeric Monthly Summary: S, I, A, D)
+-- ------------------------------------------------------------------------------
+create table if not exists public.kehadiran_keseluruhan (
+  id uuid primary key default gen_random_uuid(),
+  siswa_id uuid not null references public.siswa(id) on delete cascade,
+  semester_id uuid not null references public.semester(id) on delete cascade,
+  tahun int not null check (tahun between 2000 and 2100),
+  bulan int not null check (bulan between 1 and 12),
+  sakit int not null default 0 check (sakit >= 0 and sakit <= 31),
+  izin int not null default 0 check (izin >= 0 and izin <= 31),
+  alpa int not null default 0 check (alpa >= 0 and alpa <= 31),
+  dispen int not null default 0 check (dispen >= 0 and dispen <= 31),
+  created_at timestamptz default now(),
+  updated_at timestamptz default now(),
+  deleted_at timestamptz null
+);
+create unique index if not exists uq_kehadiran_keseluruhan_siswa_periode on public.kehadiran_keseluruhan (siswa_id, semester_id, tahun, bulan) where deleted_at is null;
+
+-- ------------------------------------------------------------------------------
 -- 7. Komponen Nilai, Nilai, & Nilai Akhir
 -- ------------------------------------------------------------------------------
 create table if not exists public.komponen_nilai (
@@ -222,6 +241,9 @@ create trigger set_siswa_updated_at before update on public.siswa for each row e
 drop trigger if exists set_kehadiran_updated_at on public.kehadiran;
 create trigger set_kehadiran_updated_at before update on public.kehadiran for each row execute function public.handle_updated_at();
 
+drop trigger if exists set_kehadiran_keseluruhan_updated_at on public.kehadiran_keseluruhan;
+create trigger set_kehadiran_keseluruhan_updated_at before update on public.kehadiran_keseluruhan for each row execute function public.handle_updated_at();
+
 drop trigger if exists set_komponen_nilai_updated_at on public.komponen_nilai;
 create trigger set_komponen_nilai_updated_at before update on public.komponen_nilai for each row execute function public.handle_updated_at();
 
@@ -254,6 +276,7 @@ alter table public.guru_kelas enable row level security;
 alter table public.guru_mapel enable row level security;
 alter table public.siswa enable row level security;
 alter table public.kehadiran enable row level security;
+alter table public.kehadiran_keseluruhan enable row level security;
 alter table public.komponen_nilai enable row level security;
 alter table public.nilai enable row level security;
 alter table public.nilai_akhir enable row level security;
@@ -432,6 +455,51 @@ create policy "Kehadiran manageable by admin or wali kelas"
       select 1 from public.siswa s
       join public.guru_kelas gk on gk.kelas_id = s.kelas_id and gk.semester_id = s.semester_id
       where s.id = public.kehadiran.siswa_id
+        and gk.guru_id = auth.uid()
+    )
+  );
+
+-- KEHADIRAN KESELURUHAN POLICIES
+create policy "Kehadiran keseluruhan viewable by admin or wali kelas"
+  on public.kehadiran_keseluruhan for select
+  to authenticated
+  using (
+    public.is_admin() or
+    exists (
+      select 1 from public.siswa s
+      join public.guru_kelas gk on gk.kelas_id = s.kelas_id and gk.semester_id = s.semester_id
+      where s.id = public.kehadiran_keseluruhan.siswa_id
+        and s.semester_id = public.kehadiran_keseluruhan.semester_id
+        and s.deleted_at is null
+        and gk.deleted_at is null
+        and gk.guru_id = auth.uid()
+    )
+  );
+
+create policy "Kehadiran keseluruhan manageable by admin or wali kelas"
+  on public.kehadiran_keseluruhan for all
+  to authenticated
+  using (
+    public.is_admin() or
+    exists (
+      select 1 from public.siswa s
+      join public.guru_kelas gk on gk.kelas_id = s.kelas_id and gk.semester_id = s.semester_id
+      where s.id = public.kehadiran_keseluruhan.siswa_id
+        and s.semester_id = public.kehadiran_keseluruhan.semester_id
+        and s.deleted_at is null
+        and gk.deleted_at is null
+        and gk.guru_id = auth.uid()
+    )
+  )
+  with check (
+    public.is_admin() or
+    exists (
+      select 1 from public.siswa s
+      join public.guru_kelas gk on gk.kelas_id = s.kelas_id and gk.semester_id = s.semester_id
+      where s.id = public.kehadiran_keseluruhan.siswa_id
+        and s.semester_id = public.kehadiran_keseluruhan.semester_id
+        and s.deleted_at is null
+        and gk.deleted_at is null
         and gk.guru_id = auth.uid()
     )
   );

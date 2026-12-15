@@ -43,12 +43,9 @@ Aplikasi web **mobile-first** untuk guru wali kelas dalam mengelola **rekap keha
 ### 3.4 Kehadiran
 
 - Dua jenis presensi dalam sub-menu:
-  1. **Kehadiran Mapel (Wali Kelas)**: Presensi ketidakhadiran per mata pelajaran yang diampu. Guru otomatis ter-mapping ke mapel yang diampu tanpa dropdown pemilihan, sedangkan Admin memiliki dropdown filter untuk memilih mapel.
-  2. **Kehadiran Keseluruhan**: Presensi harian siswa umum (tanpa memandang mapel).
-- Tracking per **hari** per **siswa**.
+  1. **Kehadiran Mapel (Wali Kelas)**: Presensi ketidakhadiran per mata pelajaran yang diampu pada tabel `kehadiran`. Guru otomatis ter-mapping ke mapel yang diampu tanpa dropdown pemilihan, sedangkan Admin memiliki dropdown filter untuk memilih mapel. Tracking per hari per siswa (input per tanggal atau grid bulanan), default = **Hadir**.
+  2. **Kehadiran Keseluruhan**: Rekapitulasi dan input angka jumlah ketidakhadiran per bulan (`S`, `I`, `A`, `D`, nilai integer `0..31`) per siswa pada tabel terpisah `kehadiran_keseluruhan`. Tampilan `Keseluruhan Semester` otomatis menjumlahkan seluruh bulan aktif pada semester berjalan. Admin dapat memilih seluruh kelas melalui dropdown, sedangkan Wali Kelas hanya dapat melihat dan mengisi kelas yang diampunya saja.
 - Status: **Sakit (S)**, **Izin (I)**, **Alfa (A)**, **Dispen (D)**.
-- Default = **Hadir** (jika tidak ada input, dianggap hadir).
-- Bisa input per tanggal atau per bulan.
 - View dan export menampilkan identitas lengkap siswa (NIS & NISN).
 
 ### 3.5 Nilai
@@ -73,7 +70,7 @@ Aplikasi web **mobile-first** untuk guru wali kelas dalam mengelola **rekap keha
 
 ### 4.2 Dashboard Guru
 
-- Summary kehadiran bulan ini: total **S**, **I**, **A**, **D**.
+- Summary kehadiran bulan ini dari `kehadiran_keseluruhan` kelas binaan (bulan dan tahun berjalan): total **S**, **I**, **A**, **D**.
 - Total siswa di kelas.
 - Quick action buttons ke input kehadiran & nilai.
 
@@ -81,13 +78,14 @@ Aplikasi web **mobile-first** untuk guru wali kelas dalam mengelola **rekap keha
 
 | Fitur | Deskripsi |
 |-------|-----------|
-| Sub-menu Kehadiran Mapel | Rekap & input kehadiran khusus mata pelajaran. Guru otomatis ter-mapping ke mapelnya, Admin dapat memilih mapel melalui dropdown filter. |
-| Sub-menu Kehadiran Keseluruhan | Rekap & input kehadiran harian umum seluruh siswa tanpa memandang mata pelajaran. |
-| Input per tanggal | Pilih tanggal → tampilkan semua siswa → centang S/I/A/D |
-| Input per bulan | Pilih bulan → grid siswa × tanggal → isi S/I/A/D. Dilengkapi freeze header tanggal (sticky top), kolom nama siswa (sticky left), serta highlight hover interaktif dua arah (horizontal baris siswa dan vertikal kolom tanggal) dengan indikator aktif pada header dan sel perpotongan. |
+| Sub-menu Kehadiran Mapel | Rekap & input kehadiran khusus mata pelajaran berbasis tanggal. Guru otomatis ter-mapping ke mapelnya, Admin dapat memilih mapel melalui dropdown filter. |
+| Sub-menu Kehadiran Keseluruhan | Rekap & input angka bulanan (`S`, `I`, `A`, `D`, rentang `0..31`) per siswa pada tabel `kehadiran_keseluruhan`. Admin bebas memilih kelas via dropdown, sedangkan Wali Kelas terkunci hanya pada kelas yang diampu (tanpa modal riwayat per tanggal). |
+| Input per tanggal (Mapel) | Pilih tanggal -> tampilkan semua siswa -> pilih Hadir/S/I/A/D |
+| Input per bulan (Mapel) | Pilih bulan -> grid siswa x tanggal -> isi S/I/A/D. Dilengkapi freeze header tanggal (sticky top), kolom nama siswa (sticky left), serta highlight hover interaktif dua arah (horizontal baris siswa dan vertikal kolom tanggal) dengan indikator aktif pada header dan sel perpotongan. |
+| Input angka bulanan (Keseluruhan) | Pilih kelas (Admin) & bulan -> tampilkan seluruh siswa -> isi angka S, I, A, D (0-31) dengan total live dan tombol Simpan Presensi berbasis dirty-state. |
 | Rekap per bulan | Tabel semua siswa, kolom: NISN, NIS, Nama, S, I, A, D count per bulan |
-| Rekap keseluruhan | Tabel semua siswa, kolom: NISN, NIS, Nama, total S, I, A, D semester ini |
-| Rekap per siswa | Detail riwayat ketidakhadiran per siswa sesuai sub-menu aktif (menampilkan NISN & NIS) |
+| Rekap keseluruhan | Tabel semua siswa, kolom: NISN, NIS, Nama, total S, I, A, D semester ini (penjumlahan lintas bulan aktif untuk Kehadiran Keseluruhan) |
+| Rekap per siswa (Mapel) | Detail riwayat ketidakhadiran per tanggal per siswa pada sub-menu Kehadiran Mapel (menampilkan NISN & NIS) |
 | Download Excel | Export rekap ke file `.xlsx` lengkap dengan judul sub-menu/mapel, NISN, dan NIS |
 
 ### 4.4 Menu Nilai (Guru)
@@ -119,7 +117,7 @@ Aplikasi web **mobile-first** untuk guru wali kelas dalam mengelola **rekap keha
 | Mapping guru ↔ mapel | Assign mapel ke guru |
 | Mapping guru ↔ kelas | Assign kelas ke guru (wali kelas) |
 | Tahun ajaran & semester | Kelola periode, set aktif |
-| View semua data | Pilih guru + mapel → lihat/edit kehadiran & nilai (lengkap dengan NIS & NISN) |
+| View semua data | Pilih guru + mapel -> lihat/edit kehadiran keseluruhan (`kehadiran_keseluruhan` kelas binaan via `/kehadiran/input?type=keseluruhan&kelasId=...`) & nilai (lengkap dengan NIS & NISN) |
 
 ---
 
@@ -130,8 +128,8 @@ Aplikasi web **mobile-first** untuk guru wali kelas dalam mengelola **rekap keha
 | **Responsive** | Mobile-first, usable di 360px+ |
 | **Performance** | First load < 3s di 3G |
 | **Auth** | Row Level Security (RLS) di Supabase |
-| **Data Safety & Soft Delete** | Universal soft delete (`deleted_at timestamptz null`) pada seluruh tabel database (`profiles`, `tahun_ajaran`, `semester`, `kelas`, `mapel`, `guru_kelas`, `guru_mapel`, `siswa`, `kehadiran`, `komponen_nilai`, `nilai`, `nilai_akhir`). Seluruh query select memfilter `deleted_at is null`, dan operasi delete melakukan update timestamp. Partial unique index digunakan untuk record aktif (`where deleted_at is null`). Operasi upsert (impor siswa, mapping guru, input nilai) dipartisi menjadi query eksisting + bulk insert data baru / update data lama untuk kompatibilitas PostgreSQL partial unique indexes tanpa error `42P10`. |
-| **Audit Timestamps** | Universal audit columns (`created_at timestamptz default now()` & `updated_at timestamptz default now()`) pada seluruh 12 tabel database. `created_at` diisi sekali saat insert, dan `updated_at` diperbarui otomatis oleh trigger PostgreSQL (`handle_updated_at()`) dan layer aplikasi pada setiap update/mutasi. |
+| **Data Safety & Soft Delete** | Universal soft delete (`deleted_at timestamptz null`) pada seluruh 13 tabel database (`profiles`, `tahun_ajaran`, `semester`, `kelas`, `mapel`, `guru_kelas`, `guru_mapel`, `siswa`, `kehadiran`, `kehadiran_keseluruhan`, `komponen_nilai`, `nilai`, `nilai_akhir`). Seluruh query select memfilter `deleted_at is null`, dan operasi delete melakukan update timestamp. Partial unique index digunakan untuk record aktif (`where deleted_at is null`). Operasi upsert (impor siswa, mapping guru, input nilai, input kehadiran keseluruhan) dipartisi menjadi query eksisting + insert data baru / update data lama / soft-delete untuk kompatibilitas PostgreSQL partial unique indexes tanpa error `42P10`. |
+| **Audit Timestamps** | Universal audit columns (`created_at timestamptz default now()` & `updated_at timestamptz default now()`) pada seluruh 13 tabel database. `created_at` diisi sekali saat insert, dan `updated_at` diperbarui otomatis oleh trigger PostgreSQL (`handle_updated_at()`) dan layer aplikasi pada setiap update/mutasi. |
 | **Browser** | Chrome, Safari, Firefox (latest 2 versions) |
 
 ---
@@ -154,6 +152,8 @@ Aplikasi web **mobile-first** untuk guru wali kelas dalam mengelola **rekap keha
 - **Test Directory**: `tests/`
 - **Coverage Suites**:
   - `tests/lib/kehadiran-mapel.test.ts`: Validasi logika pemisahan presensi per mapel vs keseluruhan, agregasi kehadiran per mapel ke rekap nilai siswa, serta kontrol hak akses filter mapel untuk Admin vs Guru.
+  - `tests/lib/kehadiran-keseluruhan.test.ts`: Validasi sanitasi input angka `0..31`, parsing parameter bulan/tahun, isolasi akses kelas Admin vs Wali Kelas vs Guru tanpa kelas, deteksi dirty state, agregasi bulanan & semester, serta partisi simpan aman (`insert`, `update`, `soft-delete`).
+  - `tests/components/kehadiran-keseluruhan.test.tsx`: Verifikasi halaman rekap `/kehadiran` dan form input `/kehadiran/input?type=keseluruhan` (lock kelas Wali Kelas, abaikan tampering `kelasId` URL, empty state guru tanpa kelas, input angka S/I/A/D dengan target sentuh 44px, live total, dan persistensi ke `kehadiran_keseluruhan`).
   - `tests/lib/siswa.test.ts`: Validasi struktur data Siswa (NIS, NISN, Jenis Kelamin L/P), format template Excel impor, parsing Excel file dengan NISN & L/P, algoritma pencarian/filter siswa, partisi aman operasi import (`partitionSiswaImport`), serta helper seleksi bulk delete (`toggleSiswaSelection`, `toggleAllSiswaSelection`, `isAllSiswaSelected`, `isSomeSiswaSelected`).
   - `tests/lib/kehadiran.test.ts`: Validasi agregasi presensi ketidakhadiran (S, I, A, D), total ketidakhadiran, siklus transisi status grid bulanan, filtering penyimpanan absence-only, format kolom ekspor Excel, serta deteksi perubahan status (dirty state checking).
   - `tests/lib/utils.test.ts`: Utility formatting (`formatDate`, `formatShortDate`, `formatNumber`) & `cn`.
@@ -196,7 +196,8 @@ Aplikasi web **mobile-first** untuk guru wali kelas dalam mengelola **rekap keha
 - **Sub-Menu Kehadiran (Kehadiran Mapel & Kehadiran Keseluruhan)**:
   - Tersedia navigasi tab switcher responsif pada modul `/kehadiran` dan `/kehadiran/input`.
   - Pada **Kehadiran Mapel**, Admin memiliki akses filter dropdown pemilihan mata pelajaran, sedangkan Guru otomatis menggunakan mapel yang diampu dengan tampilan badge/indikator nama mapel tanpa dropdown.
-  - Pada **Kehadiran Keseluruhan**, seluruh role melihat data presensi umum tanpa terikat mapel spesifik.
+  - Pada **Kehadiran Keseluruhan**, data disimpan per bulan sebagai angka `S`, `I`, `A`, `D` (`0..31`) pada `kehadiran_keseluruhan` tanpa switcher Harian/Grid dan tanpa modal riwayat tanggal. Admin dapat memilih seluruh kelas melalui dropdown, sedangkan Wali Kelas terkunci hanya pada kelas binaannya (dan Guru tanpa penugasan wali kelas melihat empty state informatif dengan kontrol input dinonaktifkan).
+  - Form input `/kehadiran/input?type=keseluruhan` menggunakan reflow mobile-first: kartu per siswa dengan grid input `2x2` (`sm:grid-cols-4`) di layar kecil/tablet (`<md`) dan tabel terstruktur di desktop (`>=md`), target sentuh minimal `44px`, label aksesibilitas `aria-label` per siswa & status, live total absen, serta dukungan dark mode penuh.
 - **Matrix Presensi Bulanan (`/kehadiran/input?mode=grid`)**:
   - **Freeze Header & Kolom**: Container scrollable `overflow-auto` dengan `sticky top-0` untuk baris header tanggal dan `sticky left-0` untuk kolom Nama Siswa.
   - **Highlight Interaktif Dua Arah (Cross-Highlighting)**:
@@ -289,6 +290,7 @@ Sesuai hasil audit keamanan menyeluruh dan mematuhi aturan wewenang wali kelas (
   - **Pencegahan Privilege Escalation**: Kebijakan UPDATE tabel `profiles` membatasi pengubahan kolom `role` sehingga pengguna dengan role `guru` tidak dapat menaikkan hak istimewanya sendiri menjadi `admin`.
   - **Pencegahan Role Spoofing Registrasi**: Fungsi trigger `public.handle_new_user()` secara ketat mengabaikan `raw_user_meta_data->>'role'` dari klien dan selalu menetapkan role default `'guru'`. Promosi role hanya dapat dilakukan oleh Admin melalui API server terproteksi.
   - **Isolasi Data Siswa & Presensi**: Kebijakan SELECT pada tabel `siswa` dan `kehadiran` dibatasi hanya untuk Admin, Wali Kelas (`guru_kelas`), atau Guru Pengampu (`guru_mapel`) semester aktif, mengeliminasi paparan data berlebih (excessive data exposure) siswa lintas kelas.
+  - **Isolasi Ketat Kehadiran Keseluruhan (`kehadiran_keseluruhan`)**: Kebijakan SELECT dan mutasi (INSERT/UPDATE/DELETE) pada tabel `kehadiran_keseluruhan` dibatasi eksklusif untuk Admin atau Wali Kelas siswa terkait berdasarkan `guru_kelas` aktif (`deleted_at is null`), sehingga guru mapel lain atau wali kelas lain tidak dapat membaca maupun mengubah data presensi keseluruhan kelas lain.
   - **Pencegahan Manipulasi Nilai Lintas Kelas & Mapel (BOLA Fix)**: Kebijakan mutasi tabel `komponen_nilai`, `nilai`, dan `nilai_akhir` mewajibkan verifikasi relasi penugasan aktif di `guru_mapel` atau hak Admin, menghapus celah otorisasi mandiri `guru_id = auth.uid()`.
 - **Proteksi Route Middleware & Sanitasi Auth Callback**:
   - Rute pertukaran kode autentikasi `/auth/callback` diizinkan diakses tanpa session aktif pada middleware Next.js.
@@ -300,7 +302,7 @@ Sesuai hasil audit keamanan menyeluruh dan mematuhi aturan wewenang wali kelas (
   - Inisialisasi `createAdminClient()` diisolasi secara mandiri menggunakan `@supabase/supabase-js` dengan `persistSession: false` tanpa pembagian cookie store sesi pengguna biasa.
   - Menghapus fallback diam-diam ke `NEXT_PUBLIC_SUPABASE_ANON_KEY` dan melempar error eksplisit jika variabel `SUPABASE_SERVICE_ROLE_KEY` tidak tersedia di environment server.
 - **Isolasi UI Pemilih Kelas**:
-  - Dropdown pemilihan kelas pada halaman `/siswa` secara otomatis dibatasi hanya menampilkan kelas binaan yang ditugaskan kepada guru yang bersangkutan jika bukan berstatus Admin.
+  - Dropdown pemilihan kelas pada halaman `/siswa` dan sub-menu `Kehadiran Keseluruhan` (`/kehadiran` & `/kehadiran/input?type=keseluruhan`) secara otomatis dibatasi hanya menampilkan kelas binaan yang ditugaskan kepada wali kelas yang bersangkutan jika bukan berstatus Admin, serta mengabaikan parameter URL `kelasId` yang dimanipulasi untuk non-admin.
 - **Pembaruan Dependensi & Keamanan Framework**:
   - Pembaruan framework utama ke `next@16.4.3` dan `eslint-config-next@16.4.3` guna meremediasi kerentanan keamanan kritis Next.js (RCE pada Image Optimization & API `use cache`, cache poisoning SSG/ISR, SSRF, dan DoS).
   - Pembaruan pustaka dependensi inti: `@supabase/supabase-js@2.118.0`, `@supabase/ssr@0.12.7`, `react@19.3.1`, `react-dom@19.3.1`, `@types/node@^22.20.5` (penyelarasan ke Node.js 22 Active LTS), `lucide-react@1.61.0`, `tailwind-merge@3.7.0`, dan tooling dev Jest 30.5.2.

@@ -105,6 +105,22 @@ export interface Kehadiran {
   mapel?: Mapel;
 }
 
+export interface KehadiranKeseluruhan {
+  id: string;
+  siswa_id: string;
+  semester_id: string;
+  tahun: number;
+  bulan: number;
+  sakit: number;
+  izin: number;
+  alpa: number;
+  dispen: number;
+  created_at?: string;
+  updated_at?: string;
+  deleted_at?: string | null;
+  siswa?: Siswa;
+}
+
 export interface KomponenNilai {
   id: string;
   mapel_id: string;
