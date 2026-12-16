@@ -30,3 +30,14 @@
 - **Testing & Dokumentasi**:
   - Menambahkan 4 unit test baru pada `tests/lib/siswa.test.ts` (total 20 tests pass).
   - Memperbarui `doc/PRD.md` pada bagian Menu Siswa, Kolom Tabel Siswa, Strategi Testing, dan Mekanisme Bulk Delete.
+
+## Versi 0.3.39
+### Informasi Jumlah Siswa Aktif per Kelas di Dashboard (Admin)
+- **Helper Dashboard (`src/lib/dashboard.ts`)**:
+  - Menambahkan `ClassStudentCount` dan `summarizeActiveStudentsPerClass` untuk menghitung jumlah siswa aktif pada semester berjalan untuk setiap kelas aktif (termasuk kelas dengan `0` siswa dan mengabaikan `kelas_id` yang tidak terdaftar aktif).
+- **Halaman Dashboard (`src/app/(dashboard)/dashboard/page.tsx`)**:
+  - Memperluas query `kelas` (`id, nama`, urut `nama`) dan `siswa` (`id, kelas_id`, filter `semester_id` aktif & `deleted_at IS NULL`) di blok `isAdmin` tanpa menambah round-trip jaringan.
+  - Menambahkan section mobile-first **Siswa Aktif per Kelas** (`grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6`) di bawah *Statistik Master Data Sekolah* khusus untuk Admin, lengkap dengan skeleton loading dan empty state.
+- **Testing & Dokumentasi**:
+  - Menambahkan `tests/lib/dashboard.test.ts` (2 tests) dan `tests/components/dashboard-page.test.tsx` (3 tests).
+  - Memperbarui `doc/PRD.md` pada bagian `4.2 Dashboard Guru`.

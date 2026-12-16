@@ -74,6 +74,7 @@ Aplikasi web **mobile-first** untuk guru wali kelas dalam mengelola **rekap keha
 - Summary kehadiran bulan ini dari `kehadiran_keseluruhan` kelas binaan (bulan dan tahun berjalan): total **S**, **I**, **A**, **D**.
 - Total siswa di kelas.
 - Quick action buttons ke input kehadiran & nilai.
+- Khusus **Admin**: menampilkan statistik master data sekolah (*Total Kelas*, *Total Guru / Akun*, *Total Siswa Aktif*, *Mata Pelajaran*) beserta rincian **Siswa Aktif per Kelas** pada semester aktif (termasuk kelas dengan jumlah siswa `0`).
 
 ### 4.3 Menu Kehadiran (Guru & Admin)
 

@@ -21,8 +21,9 @@ import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
 import { Badge } from '@/components/ui/Badge';
 import { useToast } from '@/components/ui/Toast';
-import type { Semester, Kelas, Mapel, GuruKelas, GuruMapel, KehadiranKeseluruhan } from '@/lib/types';
+import type { Semester, Kelas, Mapel, GuruKelas, GuruMapel, KehadiranKeseluruhan, Siswa } from '@/lib/types';
 import { sumKehadiranKeseluruhanTotals } from '@/lib/kehadiran-keseluruhan';
+import { summarizeActiveStudentsPerClass, type ClassStudentCount } from '@/lib/dashboard';
 
 export default function DashboardPage() {
   const supabase = useMemo(() => createClient(), []);
@@ -56,6 +57,7 @@ export default function DashboardPage() {
     totalSiswa: 0,
     totalMapel: 0,
   });
+  const [classStudentCounts, setClassStudentCounts] = useState<ClassStudentCount[]>([]);
 
   const fetchDashboardData = useCallback(async () => {
     setLoading(true);
@@ -74,18 +76,22 @@ export default function DashboardPage() {
         if (isAdmin) {
           // Admin Stats
           const [kRes, gRes, sRes, mRes] = await Promise.all([
-            supabase.from('kelas').select('id', { count: 'exact', head: true }).is('deleted_at', null),
+            supabase.from('kelas').select('id, nama').is('deleted_at', null).order('nama', { ascending: true }),
             supabase.from('profiles').select('id', { count: 'exact', head: true }).is('deleted_at', null),
-            supabase.from('siswa').select('id', { count: 'exact', head: true }).eq('semester_id', semData.id).is('deleted_at', null),
+            supabase.from('siswa').select('id, kelas_id').eq('semester_id', semData.id).is('deleted_at', null),
             supabase.from('mapel').select('id', { count: 'exact', head: true }).is('deleted_at', null),
           ]);
 
+          const kelasList = (kRes.data || []) as Pick<Kelas, 'id' | 'nama'>[];
+          const siswaList = (sRes.data || []) as Pick<Siswa, 'kelas_id'>[];
+
           setAdminStats({
-            totalKelas: kRes.count || 0,
+            totalKelas: kelasList.length,
             totalGuru: gRes.count || 0,
-            totalSiswa: sRes.count || 0,
+            totalSiswa: siswaList.length,
             totalMapel: mRes.count || 0,
           });
+          setClassStudentCounts(summarizeActiveStudentsPerClass(kelasList, siswaList));
         }
 
         // Guru Stats
@@ -246,6 +252,47 @@ export default function DashboardPage() {
               <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">Mata Pelajaran</p>
               <p className="text-xl font-extrabold text-slate-900 dark:text-slate-100">{adminStats.totalMapel}</p>
             </div>
+          </div>
+
+          <div className="mt-4 bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                Siswa Aktif per Kelas
+              </h3>
+              <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+                {loading ? 'Memuat...' : `${classStudentCounts.length} kelas`}
+              </span>
+            </div>
+
+            {loading ? (
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2.5">
+                {Array.from({ length: 6 }).map((_, idx) => (
+                  <div
+                    key={idx}
+                    className="h-14 rounded-xl bg-slate-100 dark:bg-slate-800/70 animate-pulse"
+                  />
+                ))}
+              </div>
+            ) : classStudentCounts.length === 0 ? (
+              <p className="text-xs text-slate-500 dark:text-slate-400">Belum ada kelas terdaftar.</p>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2.5">
+                {classStudentCounts.map((item) => (
+                  <div
+                    key={item.id}
+                    aria-label={`Jumlah siswa aktif kelas ${item.nama}: ${item.count}`}
+                    className="min-w-0 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 px-3 py-2.5 flex items-center justify-between gap-2"
+                  >
+                    <span className="text-xs font-semibold text-slate-700 dark:text-slate-200 truncate">
+                      {item.nama}
+                    </span>
+                    <span className="text-sm font-extrabold text-emerald-600 dark:text-emerald-400 shrink-0 tabular-nums">
+                      {item.count}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}
