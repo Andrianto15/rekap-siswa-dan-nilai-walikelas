@@ -761,7 +761,7 @@ function InputKehadiranContent() {
       </div>
 
       {/* Filter Bar */}
-      <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs flex flex-wrap items-center justify-between gap-4">
+      <div className="sticky top-16 z-[15] bg-white dark:bg-slate-900 p-3 md:p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-wrap items-center justify-between gap-2.5 md:gap-4">
         <div className="flex flex-wrap items-center gap-3">
           {/* Class selector */}
           <div className="flex items-center gap-2">
@@ -1046,9 +1046,9 @@ function InputKehadiranContent() {
               </div>
 
               {/* Desktop table layout (>=md) */}
-              <div className="hidden md:block overflow-x-auto">
+              <div className="hidden md:block overflow-auto max-h-[calc(100vh-240px)] min-h-[320px]">
                 <table className="w-full text-sm text-left border-collapse">
-                  <thead className="bg-slate-50 dark:bg-slate-800/80 text-xs font-semibold text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-800">
+                  <thead className="sticky top-0 z-10 bg-slate-50 dark:bg-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700 shadow-xs">
                     <tr>
                       <th className="py-3 px-4 w-14">No</th>
                       <th className="py-3 px-4 w-32">NISN</th>

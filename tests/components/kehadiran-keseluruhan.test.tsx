@@ -314,4 +314,32 @@ describe('InputKehadiranPage - Kehadiran Keseluruhan', () => {
 
     expect(screen.getByRole('button', { name: /Simpan Presensi/i })).toBeDisabled();
   });
+
+  it('freezes the filter/action bar with Simpan Presensi and the desktop table header on scroll', async () => {
+    (useRole as jest.Mock).mockReturnValue({ isAdmin: true, role: 'admin' });
+    (useSearchParams as jest.Mock).mockReturnValue(
+      new URLSearchParams('type=keseluruhan&kelasId=k-1&month=12&year=2026')
+    );
+
+    const mock = buildInputSupabaseMock({ guruKelasData: null, existingKeseluruhan: [] });
+    (createClient as jest.Mock).mockReturnValue(mock);
+
+    const { container } = render(<InputKehadiranPage />);
+
+    await waitFor(() => {
+      expect(screen.getAllByLabelText('Jumlah Sakit (S) untuk Ahmad').length).toBeGreaterThan(0);
+    });
+
+    const saveBtn = screen.getByRole('button', { name: /Simpan Presensi/i });
+    const filterBar = saveBtn.parentElement?.parentElement;
+    expect(filterBar?.className).toContain('sticky');
+    expect(filterBar?.className).toContain('top-16');
+
+    const table = container.querySelector('table');
+    expect(table).not.toBeNull();
+    expect(table?.parentElement?.className).toContain('overflow-auto');
+    const thead = table?.querySelector('thead');
+    expect(thead?.className).toContain('sticky');
+    expect(thead?.className).toContain('top-0');
+  });
 });

@@ -41,3 +41,12 @@
 - **Testing & Dokumentasi**:
   - Menambahkan `tests/lib/dashboard.test.ts` (2 tests) dan `tests/components/dashboard-page.test.tsx` (3 tests).
   - Memperbarui `doc/PRD.md` pada bagian `4.2 Dashboard Guru`.
+
+## Versi 0.3.40
+### Sticky Header Tombol Simpan & Header Tabel di Input Kehadiran Keseluruhan
+- **Halaman Input Kehadiran (`src/app/(dashboard)/kehadiran/input/page.tsx`)**:
+  - Menjadikan Filter & Action Bar (berisi filter Kelas, Bulan, `Scan Rekap`, dan tombol `Simpan Presensi`) `sticky top-16 z-[15]` dengan padding responsif (`p-3 md:p-4 gap-2.5 md:gap-4`) dan background solid agar tetap mudah diakses saat scroll di mobile maupun desktop.
+  - Membungkus tabel desktop **Kehadiran Keseluruhan** (`>=md`) dengan container scrollable `overflow-auto max-h-[calc(100vh-240px)] min-h-[320px]` dan menambahkan `sticky top-0 z-10` dengan background solid pada `<thead>` agar nama kolom (`No`, `NISN`, `NIS`, `Nama Siswa`, `Sakit (S)`, `Izin (I)`, `Alpa (A)`, `Dispen (D)`, `Total`) tetap freeze saat scroll daftar siswa.
+- **Testing & Dokumentasi**:
+  - Menambahkan unit test sticky bar & sticky `<thead>` di `tests/components/kehadiran-keseluruhan.test.tsx`.
+  - Memperbarui `doc/PRD.md` pada bagian UI/UX `Sub-Menu Kehadiran`.
