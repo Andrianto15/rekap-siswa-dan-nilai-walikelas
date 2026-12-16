@@ -1,0 +1,19 @@
+# Changelog 16-12-2026
+
+## Versi 0.3.37
+### Fitur Upload Nilai Excel Parsial & Download Template di Menu Input Nilai Siswa
+- **Helper Upload & Template Nilai (`src/lib/nilai-excel.ts`)**:
+  - Menambahkan `NILAI_TEMPLATE_HEADERS` (`NIS`, `Nama`, `Kelas`, `Nilai 1` sampai `Nilai 5`), `buildNilaiTemplateRows` (pre-fill siswa sesuai cakupan `Per Kelas` maupun `Per Tingkat` dengan sanitasi formula injection `=`, `+`, `-`, `@` dan kolom nilai kosong), `buildNilaiTemplateFilename`, `extractKelasTingkat`, `groupKelasByTingkat`, serta `chunkArray`.
+  - Menambahkan `parseScoreCell` (membedakan sel kosong `empty` yang dilewati dari nilai `0` yang valid, mendukung desimal koma/titik, dan menolak angka di luar rentang `0-100`) serta `parseNilaiExcelRows` (pencocokan `NIS` terkunci pada siswa kelas target atau tingkat kelas terpilih pada mode `allowMultiClass`, validasi kesesuaian kolom `Kelas` per siswa, deteksi `NIS` duplikat dalam file, dan penandaan baris kosong sebagai `skipped`).
+  - Menambahkan `findMissingKomponenSlots`, `buildNilaiPartialSavePlan` (update parsial ketat sehingga hanya kolom nilai yang terisi yang disimpan ke `nilai` tanpa menimpa komponen lain yang kosong, revive soft-deleted record untuk menghindari error PostgreSQL `42P10`, serta rekalkulasi `rata_rata` di `nilai_akhir` dengan mempertahankan override manual `nilai_akhir`), dan `getHumanizedUploadNilaiError`.
+- **Modal Upload Nilai Mobile-First (`src/components/nilai/UploadNilaiModal.tsx`)**:
+  - Menggunakan alur 2 langkah (`Upload` -> `Preview` -> `Simpan Nilai`) dengan pilihan cakupan **Per Kelas** (dropdown pilih kelas) atau **Per Tingkat** (dropdown `Semua Kelas X`, `Semua Kelas XI`, dst. tanpa mencampur tingkat lain) sehingga template Excel dan pratinjau otomatis menyesuaikan cakupan yang dipilih.
+  - Langkah 1 menampilkan banner konteks target beserta jumlah siswa, pemetaan `Nilai 1`-`Nilai 5`, tombol `Unduh Template`, dan area unggah `.xlsx`/`.xls` (maksimal `2MB`).
+  - Setelah unggah berhasil, modal otomatis berpindah ke langkah 2 (`Pratinjau Sebelum Simpan`) yang menampilkan perbandingan nilai lama vs nilai baru, kolom `Kelas` pada mode `Per Tingkat`, penanda `Tetap (nilai)` pada kolom kosong, filter status (`Semua`, `Valid`, `Tidak Valid`), tombol `Kembali`, dan tombol `Simpan Nilai` dengan query/insert bertahap (`chunkArray`).
+  - Mendukung reflow responsif (kartu di `<md` dan tabel di `>=md`), target sentuh `min-h-[44px]`, serta dukungan dark mode penuh.
+  - Membuat komponen nilai otomatis (`Nilai N`) bila ada kolom `Nilai N` terisi yang belum memiliki komponen pada urutan `N`, lalu menyinkronkan data matriks nilai setelah impor berhasil.
+- **Integrasi Halaman Input Nilai (`src/app/(dashboard)/nilai/input/page.tsx`)**:
+  - Menambahkan tombol `Upload Nilai` (`min-h-[44px]`) di header aksi halaman `/nilai/input` untuk membuka `UploadNilaiModal` dan me-refresh komponen serta matriks nilai setelah impor selesai.
+- **Testing & Dokumentasi**:
+  - Menambahkan `tests/lib/nilai-excel.test.ts` (28 tests) dan `tests/components/upload-nilai-modal.test.tsx` (6 tests).
+  - Memperbarui `doc/PRD.md` pada bagian Nilai, Menu Nilai, Strategi Testing, UI/UX, dan Hardening Keamanan.

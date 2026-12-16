@@ -11,6 +11,7 @@ import {
   Calculator,
   ArrowLeft,
   BookOpen,
+  FileSpreadsheet,
 } from 'lucide-react';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
@@ -18,6 +19,7 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { Modal } from '@/components/ui/Modal';
+import { UploadNilaiModal } from '@/components/nilai/UploadNilaiModal';
 import { useToast } from '@/components/ui/Toast';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { useAuth } from '@/hooks/useAuth';
@@ -62,6 +64,19 @@ export default function InputNilaiPage() {
   const [editingComp, setEditingComp] = useState<KomponenNilai | null>(null);
   const [savingComp, setSavingComp] = useState(false);
   const handleCloseCompModal = useCallback(() => setIsCompModalOpen(false), []);
+
+  const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
+  const handleCloseUploadModal = useCallback(() => setIsUploadModalOpen(false), []);
+
+  const currentKelas = useMemo(
+    () => kelasList.find((k) => k.id === selectedKelasId) || null,
+    [kelasList, selectedKelasId]
+  );
+
+  const currentMapel = useMemo(
+    () => mapelList.find((m) => m.id === selectedMapelId) || null,
+    [mapelList, selectedMapelId]
+  );
 
   // 1. Initial metadata
   const initData = useCallback(async () => {
@@ -606,6 +621,18 @@ export default function InputNilaiPage() {
           <Button
             variant="outline"
             size="sm"
+            className="min-h-[44px]"
+            disabled={!selectedKelasId || !selectedMapelId || !activeSemester}
+            leftIcon={<FileSpreadsheet className="w-4 h-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />}
+            onClick={() => setIsUploadModalOpen(true)}
+          >
+            Upload Nilai
+          </Button>
+
+          <Button
+            variant="outline"
+            size="sm"
+            className="min-h-[44px]"
             leftIcon={<Settings2 className="w-4 h-4 text-slate-600" />}
             onClick={() => {
               setEditingComp(null);
@@ -620,6 +647,7 @@ export default function InputNilaiPage() {
           <Button
             variant="primary"
             size="sm"
+            className="min-h-[44px]"
             isLoading={saving}
             leftIcon={<Save className="w-4 h-4" />}
             onClick={handleSaveAllGrades}
@@ -912,6 +940,24 @@ export default function InputNilaiPage() {
           </div>
         </div>
       </Modal>
+
+      <UploadNilaiModal
+        isOpen={isUploadModalOpen}
+        onClose={handleCloseUploadModal}
+        supabase={supabase}
+        userId={user?.id}
+        activeSemester={activeSemester}
+        currentKelas={currentKelas}
+        kelasList={kelasList}
+        currentMapel={currentMapel}
+        siswaList={siswaList}
+        komponenList={komponenList}
+        existingScoresMap={scoresMap}
+        onSuccess={async () => {
+          await fetchKomponen();
+          await fetchGradingData();
+        }}
+      />
     </div>
   );
 }
