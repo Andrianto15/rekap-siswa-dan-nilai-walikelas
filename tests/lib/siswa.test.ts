@@ -1,12 +1,16 @@
-import type { Siswa } from '@/lib/types';
+import type { Siswa, Kelas } from '@/lib/types';
 import { downloadExcelTemplate, parseExcelFile } from '@/lib/excel';
 import {
+  ALL_KELAS_OPTION,
   parseGender,
   partitionSiswaImport,
   toggleSiswaSelection,
   toggleAllSiswaSelection,
   isAllSiswaSelected,
   isSomeSiswaSelected,
+  resolveDefaultKelasId,
+  buildKelasFilterOptions,
+  filterSiswaGlobal,
 } from '@/lib/siswa';
 import * as XLSX from 'xlsx';
 
@@ -303,6 +307,70 @@ describe('Siswa, NISN, & Jenis Kelamin Domain Logic', () => {
       expect(isSomeSiswaSelected(['s-1', 's-2'], targetIds)).toBe(true);
       expect(isSomeSiswaSelected(['s-1', 's-2', 's-3'], targetIds)).toBe(false); // All, not some
       expect(isSomeSiswaSelected(['other-id'], targetIds)).toBe(false);
+    });
+  });
+
+  describe('Global Search & Default Kelas Filter Helpers', () => {
+    const mockKelasList: Kelas[] = [
+      { id: 'k-1', nama: 'X AKL 1', created_at: '2026-08-23T00:00:00Z' },
+      { id: 'k-2', nama: 'X APAT', created_at: '2026-08-23T00:00:00Z' },
+      { id: 'k-3', nama: 'XI TKJ 1', created_at: '2026-08-23T00:00:00Z' },
+    ];
+
+    it('resolveDefaultKelasId prioritizes X APAT for admin and falls back to first class', () => {
+      expect(resolveDefaultKelasId(mockKelasList, null, true)).toBe('k-2');
+
+      const withoutApat = [mockKelasList[0], mockKelasList[2]];
+      expect(resolveDefaultKelasId(withoutApat, null, true)).toBe('k-1');
+      expect(resolveDefaultKelasId([], null, true)).toBe('');
+    });
+
+    it('resolveDefaultKelasId uses assigned class for non-admin teacher', () => {
+      expect(resolveDefaultKelasId(mockKelasList, 'k-3', false)).toBe('k-3');
+      expect(resolveDefaultKelasId(mockKelasList, null, false)).toBe('k-2');
+    });
+
+    it('buildKelasFilterOptions includes Semua Kelas for admin and restricts non-admin to assigned class', () => {
+      const adminOptions = buildKelasFilterOptions(mockKelasList, 'k-2', true);
+      expect(adminOptions[0]).toEqual({ value: ALL_KELAS_OPTION, label: 'Semua Kelas' });
+      expect(adminOptions).toHaveLength(4);
+
+      const guruOptions = buildKelasFilterOptions(mockKelasList, 'k-3', false);
+      expect(guruOptions).toEqual([{ value: 'k-3', label: 'XI TKJ 1' }]);
+    });
+
+    it('filterSiswaGlobal searches by nama, nis, or nisn across all classes', () => {
+      const allStudents: Siswa[] = [
+        {
+          id: 's-1',
+          nama: 'Ahmad Maulana',
+          nis: '1001',
+          nisn: '0012345678',
+          kelas_id: 'k-1',
+          semester_id: 'sem-1',
+        },
+        {
+          id: 's-2',
+          nama: 'Bunga Citra',
+          nis: '2002',
+          nisn: '0098765432',
+          kelas_id: 'k-2',
+          semester_id: 'sem-1',
+        },
+        {
+          id: 's-3',
+          nama: 'Citra Dewi',
+          nis: '3003',
+          nisn: null,
+          kelas_id: 'k-3',
+          semester_id: 'sem-1',
+        },
+      ];
+
+      expect(filterSiswaGlobal(allStudents, '')).toHaveLength(3);
+      expect(filterSiswaGlobal(allStudents, '2002').map((s) => s.id)).toEqual(['s-2']);
+      expect(filterSiswaGlobal(allStudents, '001234').map((s) => s.id)).toEqual(['s-1']);
+      expect(filterSiswaGlobal(allStudents, 'citra').map((s) => s.id)).toEqual(['s-2', 's-3']);
     });
   });
 });

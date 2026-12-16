@@ -26,12 +26,16 @@ import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
 import { downloadExcelTemplate, parseExcelFile, MAX_EXCEL_FILE_SIZE } from '@/lib/excel';
 import {
+  ALL_KELAS_OPTION,
   parseGender,
   partitionSiswaImport,
   toggleSiswaSelection,
   toggleAllSiswaSelection,
   isAllSiswaSelected,
   isSomeSiswaSelected,
+  resolveDefaultKelasId,
+  buildKelasFilterOptions,
+  filterSiswaGlobal,
 } from '@/lib/siswa';
 import type { Siswa, Kelas, Semester, GuruKelas, JenisKelamin } from '@/lib/types';
 
@@ -70,6 +74,7 @@ export default function SiswaPage() {
 
   const [activeSemester, setActiveSemester] = useState<Semester | null>(null);
   const [kelasList, setKelasList] = useState<Kelas[]>([]);
+  const [assignedKelasId, setAssignedKelasId] = useState<string>('');
   const [selectedKelasId, setSelectedKelasId] = useState<string>('');
 
   const [siswaList, setSiswaList] = useState<Siswa[]>([]);
@@ -116,7 +121,8 @@ export default function SiswaPage() {
 
         if (kData) setKelasList(kData);
 
-        // 3. If teacher, find assigned class
+        // 3. If teacher, find assigned class; otherwise default to X APAT
+        let guruAssignedId: string | null = null;
         if (user && !isAdmin) {
           const { data: guruKelasData } = await supabase
             .from('guru_kelas')
@@ -127,12 +133,13 @@ export default function SiswaPage() {
             .single();
 
           if (guruKelasData) {
-            setSelectedKelasId((guruKelasData as GuruKelas).kelas_id);
-          } else if (kData && kData.length > 0) {
-            setSelectedKelasId(kData[0].id);
+            guruAssignedId = (guruKelasData as GuruKelas).kelas_id;
+            setAssignedKelasId(guruAssignedId);
           }
-        } else if (kData && kData.length > 0) {
-          setSelectedKelasId(kData[0].id);
+        }
+
+        if (kData && kData.length > 0) {
+          setSelectedKelasId(resolveDefaultKelasId(kData, guruAssignedId, isAdmin));
         }
       }
     } catch (err: unknown) {
@@ -140,39 +147,48 @@ export default function SiswaPage() {
     }
   }, [supabase, user, isAdmin, toastError]);
 
-  // Fetch student list for selected class & active semester
+  const isGlobalMode = isAdmin && (selectedKelasId === ALL_KELAS_OPTION || searchQuery.trim().length > 0);
+
+  // Fetch student list for selected class (or all classes when admin searches globally / selects Semua Kelas)
   const fetchSiswa = useCallback(async () => {
-    if (!selectedKelasId || !activeSemester) return;
+    if (!activeSemester) return;
+    if (!isGlobalMode && !selectedKelasId) return;
     setLoading(true);
 
     try {
-      const { data, error } = await supabase
+      let query = supabase
         .from('siswa')
-        .select('*')
-        .eq('kelas_id', selectedKelasId)
+        .select('*, kelas:kelas(id, nama)')
         .eq('semester_id', activeSemester.id)
         .is('deleted_at', null)
         .order('nama', { ascending: true });
 
+      if (!isGlobalMode) {
+        const targetKelasId = isAdmin ? selectedKelasId : assignedKelasId || selectedKelasId;
+        query = query.eq('kelas_id', targetKelasId);
+      }
+
+      const { data, error } = await query;
+
       if (error) throw error;
-      setSiswaList(data || []);
+      setSiswaList((data as unknown as Siswa[]) || []);
       setSelectedIds((prev) => prev.filter((id) => (data || []).some((s) => s.id === id)));
     } catch (err: unknown) {
       toastError('Gagal Memuat Daftar Siswa', (err as Error).message);
     } finally {
       setLoading(false);
     }
-  }, [supabase, selectedKelasId, activeSemester, toastError]);
+  }, [supabase, selectedKelasId, assignedKelasId, activeSemester, isAdmin, isGlobalMode, toastError]);
 
   useEffect(() => {
     initData();
   }, [initData]);
 
   useEffect(() => {
-    if (selectedKelasId && activeSemester) {
+    if (activeSemester && (isGlobalMode || selectedKelasId)) {
       fetchSiswa();
     }
-  }, [selectedKelasId, activeSemester, fetchSiswa]);
+  }, [selectedKelasId, activeSemester, isGlobalMode, fetchSiswa]);
 
   // Current selected class object
   const currentKelas = useMemo(
@@ -180,27 +196,22 @@ export default function SiswaPage() {
     [kelasList, selectedKelasId]
   );
 
-  // Available classes: admin sees all, non-admin only sees assigned class (SEC-04 UI Layer)
-  const availableKelasOptions = useMemo(() => {
-    if (isAdmin) {
-      return kelasList.map((k) => ({ value: k.id, label: k.nama }));
-    }
-    return kelasList
-      .filter((k) => k.id === selectedKelasId)
-      .map((k) => ({ value: k.id, label: k.nama }));
-  }, [isAdmin, kelasList, selectedKelasId]);
+  const kelasNameById = useMemo(
+    () => new Map(kelasList.map((k) => [k.id, k.nama])),
+    [kelasList]
+  );
+
+  // Available classes: admin sees Semua Kelas + all classes, non-admin only sees assigned class (SEC-04 UI Layer)
+  const availableKelasOptions = useMemo(
+    () => buildKelasFilterOptions(kelasList, assignedKelasId || selectedKelasId, isAdmin),
+    [isAdmin, kelasList, assignedKelasId, selectedKelasId]
+  );
 
   // Filtered students by search query
-  const filteredSiswa = useMemo(() => {
-    const q = searchQuery.toLowerCase().trim();
-    if (!q) return siswaList;
-    return siswaList.filter(
-      (s) =>
-        s.nama.toLowerCase().includes(q) ||
-        s.nis.toLowerCase().includes(q) ||
-        (s.nisn && s.nisn.toLowerCase().includes(q))
-    );
-  }, [siswaList, searchQuery]);
+  const filteredSiswa = useMemo(
+    () => filterSiswaGlobal(siswaList, searchQuery),
+    [siswaList, searchQuery]
+  );
 
   // Selection states & helpers
   const visibleIds = useMemo(() => filteredSiswa.map((s) => s.id), [filteredSiswa]);
@@ -221,6 +232,10 @@ export default function SiswaPage() {
 
   // Open modal add / edit single student
   const openModal = (siswa?: Siswa) => {
+    if (!siswa && selectedKelasId === ALL_KELAS_OPTION) {
+      toastInfo('Pilih Kelas Terlebih Dahulu', 'Silakan pilih kelas tujuan pada filter Pilih Kelas sebelum menambah siswa baru.');
+      return;
+    }
     if (siswa) {
       setEditingSiswa(siswa);
       setNis(siswa.nis);
@@ -311,7 +326,7 @@ export default function SiswaPage() {
 
   // Bulk soft delete selected students
   const handleBulkDelete = async () => {
-    if (!selectedIds.length || !selectedKelasId || !activeSemester) return;
+    if (!selectedIds.length || !activeSemester) return;
 
     const count = selectedIds.length;
     const isConfirmed = await confirm({
@@ -324,15 +339,20 @@ export default function SiswaPage() {
 
     setDeletingBulk(true);
     try {
-      const { error } = await supabase
+      let query = supabase
         .from('siswa')
         .update({
           deleted_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
         })
         .in('id', selectedIds)
-        .eq('kelas_id', selectedKelasId)
         .eq('semester_id', activeSemester.id);
+
+      if (!isAdmin) {
+        query = query.eq('kelas_id', assignedKelasId || selectedKelasId);
+      }
+
+      const { error } = await query;
 
       if (error) throw error;
 
@@ -348,7 +368,7 @@ export default function SiswaPage() {
 
   // Bulk soft delete all students in active class
   const handleDeleteAllInClass = async () => {
-    if (!siswaList.length || !selectedKelasId || !activeSemester) return;
+    if (!siswaList.length || !selectedKelasId || selectedKelasId === ALL_KELAS_OPTION || searchQuery.trim() || !activeSemester) return;
 
     const totalCount = siswaList.length;
     const isConfirmed = await confirm({
@@ -535,7 +555,7 @@ export default function SiswaPage() {
 
         {/* Actions */}
         <div className="flex flex-wrap items-center gap-2">
-          {siswaList.length > 0 && (
+          {siswaList.length > 0 && selectedKelasId !== ALL_KELAS_OPTION && !searchQuery.trim() && (
             <Button
               variant="outline"
               size="sm"
@@ -553,6 +573,10 @@ export default function SiswaPage() {
             size="sm"
             leftIcon={<FileSpreadsheet className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />}
             onClick={() => {
+              if (selectedKelasId === ALL_KELAS_OPTION) {
+                toastInfo('Pilih Kelas Terlebih Dahulu', 'Silakan pilih kelas tujuan pada filter Pilih Kelas sebelum mengimpor data.');
+                return;
+              }
               setExcelFile(null);
               setParsedList([]);
               setIsExcelModalOpen(true);
@@ -592,7 +616,7 @@ export default function SiswaPage() {
 
         <div className="w-full sm:w-80">
           <Input
-            placeholder="Cari berdasarkan Nama, NIS, atau NISN..."
+            placeholder={isAdmin ? 'Cari global: Nama, NIS, atau NISN...' : 'Cari berdasarkan Nama, NIS, atau NISN...'}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             leftIcon={<Search className="w-4 h-4 text-slate-400" />}
@@ -664,25 +688,29 @@ export default function SiswaPage() {
             <TableHead className="w-32">NISN</TableHead>
             <TableHead className="w-28">NIS</TableHead>
             <TableHead>Nama Lengkap</TableHead>
+            <TableHead className="w-28 whitespace-nowrap">Kelas</TableHead>
             <TableHead className="w-20 text-center">L/P</TableHead>
             <TableHead className="text-right">Aksi</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {loading ? (
-            <TableEmpty colSpan={7} message="Memuat data siswa..." />
+            <TableEmpty colSpan={8} message="Memuat data siswa..." />
           ) : filteredSiswa.length === 0 ? (
             <TableEmpty
-              colSpan={7}
+              colSpan={8}
               message={
                 searchQuery
                   ? `Tidak ada siswa yang cocok dengan "${searchQuery}".`
+                  : selectedKelasId === ALL_KELAS_OPTION
+                  ? 'Belum ada siswa di semester aktif. Pilih kelas lalu klik "Tambah Siswa" atau "Impor Excel".'
                   : 'Belum ada siswa di kelas ini. Klik "Tambah Siswa" atau "Impor Excel".'
               }
             />
           ) : (
             filteredSiswa.map((item, index) => {
               const isSelected = selectedIds.includes(item.id);
+              const kelasNama = item.kelas?.nama || kelasNameById.get(item.kelas_id) || '-';
               return (
                 <TableRow
                   key={item.id}
@@ -708,6 +736,11 @@ export default function SiswaPage() {
                   </TableCell>
                   <TableCell>
                     <span className="font-semibold text-slate-900 dark:text-slate-100">{item.nama}</span>
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap">
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                      {kelasNama}
+                    </span>
                   </TableCell>
                   <TableCell className="text-center">
                     {item.jenis_kelamin ? (

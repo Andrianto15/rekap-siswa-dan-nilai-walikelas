@@ -17,3 +17,16 @@
 - **Testing & Dokumentasi**:
   - Menambahkan `tests/lib/nilai-excel.test.ts` (28 tests) dan `tests/components/upload-nilai-modal.test.tsx` (6 tests).
   - Memperbarui `doc/PRD.md` pada bagian Nilai, Menu Nilai, Strategi Testing, UI/UX, dan Hardening Keamanan.
+
+## Versi 0.3.38
+### Pencarian Global, Opsi Semua Kelas, & Kolom Kelas di Menu Kelola Data Siswa
+- **Helper Domain Siswa (`src/lib/siswa.ts`)**:
+  - Menambahkan `ALL_KELAS_OPTION` (`'ALL'`), `DEFAULT_KELAS_NAMA` (`'X APAT'`), `resolveDefaultKelasId` (memprioritaskan kelas `X APAT` saat pertama dibuka untuk admin dan kelas binaan untuk wali kelas), `buildKelasFilterOptions` (menyertakan opsi `Semua Kelas` untuk admin serta membatasi non-admin ke kelas binaannya sesuai SEC-04), dan `filterSiswaGlobal` (pencarian lintas kelas berdasarkan `nama`, `nis`, atau `nisn`).
+- **Halaman Kelola Data Siswa (`src/app/(dashboard)/siswa/page.tsx`)**:
+  - **Pencarian Global**: Mengetik `NIS`, `NISN`, atau `Nama` langsung mencari ke seluruh data siswa pada semester aktif tanpa harus mengganti filter kelas terlebih dahulu (khusus admin; wali kelas tetap terisolasi pada kelas binaannya).
+  - **Filter & Default Kelas**: Menambahkan opsi `Semua Kelas` pada dropdown `Pilih Kelas`, sementara saat halaman pertama kali dibuka tetap otomatis menampilkan kelas `X APAT`.
+  - **Kolom Kelas di Tabel**: Menambahkan kolom `Kelas` dengan badge nama kelas dan `whitespace-nowrap` serta memperbarui `TableEmpty` `colSpan` menjadi `8`.
+  - **Keamanan Aksi**: Menyembunyikan tombol `Hapus Semua` saat mode `Semua Kelas` atau pencarian global aktif, mengarahkan user memilih kelas target sebelum `Tambah Siswa`/`Impor Excel` jika filter berada di `Semua Kelas`, dan menyesuaikan `handleBulkDelete` agar aman untuk mode global maupun wali kelas.
+- **Testing & Dokumentasi**:
+  - Menambahkan 4 unit test baru pada `tests/lib/siswa.test.ts` (total 20 tests pass).
+  - Memperbarui `doc/PRD.md` pada bagian Menu Siswa, Kolom Tabel Siswa, Strategi Testing, dan Mekanisme Bulk Delete.

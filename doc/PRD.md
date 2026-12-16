@@ -105,7 +105,7 @@ Aplikasi web **mobile-first** untuk guru wali kelas dalam mengelola **rekap keha
 
 | Fitur | Deskripsi |
 |-------|-----------|
-| Daftar siswa | List siswa di kelas guru dengan kolom Checkbox, NISN, NIS, Nama, dan L/P |
+| Daftar siswa | List siswa dengan kolom Checkbox, No, NISN, NIS, Nama, Kelas, L/P, dan Aksi. Default awal menampilkan kelas `X APAT` (admin) atau kelas binaan (wali kelas); admin memiliki opsi filter `Semua Kelas` serta pencarian global lintas seluruh kelas berdasarkan Nama, NIS, atau NISN |
 | Tambah siswa | Form input satu per satu (NIS, NISN opsional, Nama Lengkap, Jenis Kelamin L/P) |
 | Upload Excel | Upload file `.xlsx` untuk bulk import (kolom NISN, NIS, Nama Lengkap, L/P) dengan indikator parameter kelas & semester tujuan impor |
 | Edit / Hapus | Edit data, hapus siswa satu per satu, bulk delete terpilih via checkbox, atau hapus seluruh siswa di kelas aktif (soft delete) |
@@ -160,7 +160,7 @@ Aplikasi web **mobile-first** untuk guru wali kelas dalam mengelola **rekap keha
   - `tests/api/kehadiran-scan-ocr.test.ts`: Verifikasi endpoint `POST /api/kehadiran/scan-ocr` (auth `401`, validasi `400`, isolasi wali kelas `403`, missing `GEMINI_API_KEY` `503`, kuota penuh `429 QUOTA_EXCEEDED`, sukses `200` untuk Admin & Wali Kelas).
   - `tests/components/kehadiran-keseluruhan.test.tsx`: Verifikasi halaman rekap `/kehadiran` dan form input `/kehadiran/input?type=keseluruhan` (lock kelas Wali Kelas, abaikan tampering `kelasId` URL, empty state guru tanpa kelas, input angka S/I/A/D dengan target sentuh 44px, live total, dan persistensi ke `kehadiran_keseluruhan`).
   - `tests/components/scan-kehadiran-modal.test.tsx`: Verifikasi tombol `Scan Rekap` pada mode `Kehadiran Keseluruhan`, dual-mode switcher (`Gemini Vision` & `OCR Browser (Lokal)`), penguncian kelas wali kelas, fallback 1-klik ke OCR Browser saat kuota Gemini habis (`429`), preview & edit angka `S/I/A`, filter `Semua Siswa`/`Ada Absen`, serta simpan ke `kehadiran_keseluruhan` dengan preservasi `dispen`.
-  - `tests/lib/siswa.test.ts`: Validasi struktur data Siswa (NIS, NISN, Jenis Kelamin L/P), format template Excel impor, parsing Excel file dengan NISN & L/P, algoritma pencarian/filter siswa, partisi aman operasi import (`partitionSiswaImport`), serta helper seleksi bulk delete (`toggleSiswaSelection`, `toggleAllSiswaSelection`, `isAllSiswaSelected`, `isSomeSiswaSelected`).
+  - `tests/lib/siswa.test.ts`: Validasi struktur data Siswa (NIS, NISN, Jenis Kelamin L/P), format template Excel impor, parsing Excel file dengan NISN & L/P, algoritma pencarian/filter siswa global (`filterSiswaGlobal`), resolusi kelas default `X APAT` (`resolveDefaultKelasId`), opsi filter kelas berbasis role (`buildKelasFilterOptions`), partisi aman operasi import (`partitionSiswaImport`), serta helper seleksi bulk delete (`toggleSiswaSelection`, `toggleAllSiswaSelection`, `isAllSiswaSelected`, `isSomeSiswaSelected`).
   - `tests/lib/kehadiran.test.ts`: Validasi agregasi presensi ketidakhadiran (S, I, A, D), total ketidakhadiran, siklus transisi status grid bulanan, filtering penyimpanan absence-only, format kolom ekspor Excel, serta deteksi perubahan status (dirty state checking).
   - `tests/lib/utils.test.ts`: Utility formatting (`formatDate`, `formatShortDate`, `formatNumber`) & `cn`.
   - `tests/lib/excel.test.ts`: Template download, Excel export, and Excel file parser (`parseExcelFile`).
@@ -222,16 +222,16 @@ Aplikasi web **mobile-first** untuk guru wali kelas dalam mengelola **rekap keha
   - Seluruh opsi dropdown kelas (`<Select>`) menampilkan nama kelas secara langsung tanpa prefix "Kelas " (contoh: `"XI TKJ 3"`, `"X RPL 1"`, bukan `"Kelas XI TKJ 3"`).
   - Konsisten diterapkan di seluruh modul: Siswa, Kehadiran, Input Kehadiran, Nilai, Input Nilai, Admin Supervisi Data, dan Admin Mapping Guru/Wali Kelas.
 - **Identitas Siswa & Kolom Seleksi Siswa**:
-  - Urutan kolom pada tabel daftar siswa (`/siswa`): `[Checkbox]` → `No` → `NISN` → `NIS` → `Nama Siswa` → `L/P` → `Aksi`.
+  - Urutan kolom pada tabel daftar siswa (`/siswa`): `[Checkbox]` → `No` → `NISN` → `NIS` → `Nama Siswa` → `Kelas` → `L/P` → `Aksi`.
   - Urutan kolom pada tabel rekap kehadiran (`/kehadiran`), tabel rekap nilai (`/nilai`), dan tabel matriks input nilai (`/nilai/input`): `No` / `Peringkat` → `NISN` → `NIS` → `Nama Siswa` ...
   - Ekspor spreadsheet Excel dan pratinjau data impor menggunakan urutan kolom **NISN**, **NIS**, **Nama Lengkap**, dst.
   - Input NISN dan Jenis Kelamin bersifat opsional namun disertakan dalam template download, import Excel, tabel daftar siswa, pratinjau data, dan form modal siswa.
 - **Mekanisme Bulk Delete & Delete All pada Kelola Data Siswa (`/siswa`)**:
   - Checkbox per baris dan checkbox select-all pada header tabel dengan dukungan status *indeterminate*.
   - Toolbar aksi bulk responsif (mobile-first) yang muncul otomatis saat ada siswa terpilih: menyajikan badge counter siswa terpilih, tombol *Batalkan Pilihan*, dan tombol *Hapus Terpilih (N)*.
-  - Tombol *Hapus Semua* pada header untuk menghapus seluruh siswa di kelas aktif dalam satu tindakan terkonfirmasi.
+  - Tombol *Hapus Semua* pada header untuk menghapus seluruh siswa di kelas aktif dalam satu tindakan terkonfirmasi (hanya tampil saat kelas spesifik dipilih dan tidak sedang dalam mode pencarian global).
   - Dialog konfirmasi bahaya (`variant: 'danger'`) untuk mencegah penghapusan data yang tidak disengaja.
-  - Eksekusi soft-delete aman terisolasi pada `kelas_id` dan `semester_id` yang aktif.
+  - Eksekusi soft-delete aman terisolasi pada `semester_id` aktif (serta terkunci pada `kelas_id` binaan untuk non-admin).
 - **Modal Impor Siswa via Excel (`/siswa`)**:
   - Menyajikan banner informasi parameter kelas tujuan impor yang aktif dipilih (`currentKelas`) beserta semester dan tahun ajaran berjalan secara kontras dan mobile-friendly di bagian atas modal.
   - Mencegah kebingungan atau salah target impor kelas bagi wali kelas maupun admin saat mengunggah file spreadsheet.

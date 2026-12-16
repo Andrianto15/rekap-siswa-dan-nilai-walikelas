@@ -1,4 +1,7 @@
-import type { JenisKelamin } from './types';
+import type { JenisKelamin, Kelas, Siswa } from './types';
+
+export const ALL_KELAS_OPTION = 'ALL';
+export const DEFAULT_KELAS_NAMA = 'X APAT';
 
 export interface RawImportRow {
   nis: string;
@@ -104,5 +107,44 @@ export const isAllSiswaSelected = (selectedIds: string[], targetIds: string[]): 
 export const isSomeSiswaSelected = (selectedIds: string[], targetIds: string[]): boolean => {
   const isAll = isAllSiswaSelected(selectedIds, targetIds);
   return !isAll && targetIds.some((id) => selectedIds.includes(id));
+};
+
+export const resolveDefaultKelasId = (
+  kelasList: Kelas[],
+  assignedKelasId: string | null | undefined,
+  isAdmin: boolean
+): string => {
+  if (!isAdmin && assignedKelasId) {
+    return assignedKelasId;
+  }
+  const apat = kelasList.find((k) => k.nama.trim().toUpperCase() === DEFAULT_KELAS_NAMA);
+  return apat?.id || kelasList[0]?.id || '';
+};
+
+export const buildKelasFilterOptions = (
+  kelasList: Kelas[],
+  assignedKelasId: string,
+  isAdmin: boolean
+): { value: string; label: string }[] => {
+  if (isAdmin) {
+    return [
+      { value: ALL_KELAS_OPTION, label: 'Semua Kelas' },
+      ...kelasList.map((k) => ({ value: k.id, label: k.nama })),
+    ];
+  }
+  return kelasList
+    .filter((k) => k.id === assignedKelasId)
+    .map((k) => ({ value: k.id, label: k.nama }));
+};
+
+export const filterSiswaGlobal = (siswaList: Siswa[], searchQuery: string): Siswa[] => {
+  const q = searchQuery.toLowerCase().trim();
+  if (!q) return siswaList;
+  return siswaList.filter(
+    (s) =>
+      s.nama.toLowerCase().includes(q) ||
+      s.nis.toLowerCase().includes(q) ||
+      (s.nisn && s.nisn.toLowerCase().includes(q))
+  );
 };
 
