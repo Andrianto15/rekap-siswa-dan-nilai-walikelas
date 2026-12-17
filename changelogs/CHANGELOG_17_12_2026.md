@@ -179,3 +179,14 @@
   - Seluruh 52 test suites lulus (365 tests passed), `tsc --noEmit` 0 error, `npm run lint` 0 error.
 - **PRD**:
   - Memperbarui `doc/PRD.md` (Bagian 6 & Bagian 9) sesuai seluruh perbaikan keamanan terbaru.
+
+## Versi 0.3.51
+### Multi-Pilih Kelas pada Mapping Guru Mata Pelajaran (`/admin/mapping`)
+- **Helper Partisi Penugasan (`src/lib/mapping.ts`)**:
+  - Menambahkan `partitionGuruMapelAssignments` untuk memisahkan daftar `kelas_id` terpilih menjadi baris baru (`toInsert`), baris soft-deleted untuk dipulihkan (`toRestoreIds`), dan penugasan yang sudah aktif.
+- **Multi-Checkbox Kelas (`src/app/(dashboard)/admin/mapping/page.tsx`)**:
+  - Mengganti dropdown kelas tunggal pada modal **Tugaskan Guru Mata Pelajaran** menjadi grid checkbox multi-pilih (`min-h-[44px]` ramah mobile, dukungan dark mode, serta tombol `Pilih Semua` / `Batal Semua`) sehingga 1 guru + 1 mapel dapat ditugaskan ke banyak kelas dalam satu kali simpan.
+- **Testing & QA**:
+  - Menambahkan `tests/lib/mapping.test.ts` dan `tests/components/admin-mapping.test.tsx`.
+- **PRD**:
+  - Memperbarui Bagian 9 `doc/PRD.md` dengan spesifikasi multi-pilih kelas pada `/admin/mapping`.
