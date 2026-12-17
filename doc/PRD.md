@@ -214,9 +214,10 @@ Aplikasi web **mobile-first** untuk guru wali kelas dalam mengelola **rekap keha
     - **Horizontal**: Baris siswa di-highlight saat kursor berada di atasnya (`hover:bg-blue-50/80` pada baris dan `group-hover:bg-blue-50/80` pada sel sticky nama siswa).
     - **Vertikal**: Saat kursor berada di sel kolom tanggal tertentu atau di header tanggal, seluruh kolom tanggal tersebut ter-highlight secara vertikal. Header tanggal mendapat penanda aktif (`bg-blue-100 text-blue-800 font-bold shadow-xs`), sel berstatus (`S`, `I`, `A`, `D`) dipertegas dengan kontras warna aktif yang lebih jelas, dan sel kosong mendapat background `bg-blue-50/90`.
     - **Fokus Titik Temu**: Sel persimpangan aktif (baris aktif + kolom aktif) memiliki sorotan terkuat (`hover:!bg-blue-200 hover:!text-slate-800`), memudahkan verifikasi absensi siswa pada tanggal yang dituju.
-- **Integrasi Absensi pada Rekap Nilai & Ranking (`/nilai`)**:
+- **Integrasi Absensi & Ekspor Excel pada Rekap Nilai & Ranking (`/nilai`)**:
   - Tabel Rekap Nilai menyajikan kolom informasi absensi per mata pelajaran (S, I, A, D) di samping rekapitulasi komponen nilai, rata-rata, nilai akhir, dan ranking.
   - Ekspor Excel rekap nilai menyertakan kolom rincian ketidakhadiran per mapel secara otomatis.
+  - Tombol **Unduh Excel** menyediakan 2 opsi dropdown: **Kelas Ini** (1 sheet untuk kelas aktif, file `Rekap_Nilai_<Kelas>_<Mapel>.xlsx`) dan **Semua Kelas** (1 file `Rekap_Nilai_Semua_Kelas_<Mapel>.xlsx` dengan 1 sheet per kelas non-kosong untuk mapel aktif, sanitasi nama sheet maks 31 karakter & unik, urutan mengikuti `sortMode` aktif).
 - **Tabel Kelola Kelas (Admin)**:
   - Kolom Nama Kelas pada tabel Kelola Kelas (`/admin/kelas`) hanya menampilkan teks nama kelas (`"Kelas [nama]"`) tanpa kotak badge nama kelas ganda/redundan di sampingnya.
 - **Dropdown Pemilihan Kelas**:
