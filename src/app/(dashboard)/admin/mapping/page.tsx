@@ -38,6 +38,7 @@ export default function MappingAdminPage() {
   const [isMapelModalOpen, setIsMapelModalOpen] = useState(false);
   const [selectedGuruIdMapel, setSelectedGuruIdMapel] = useState('');
   const [selectedMapelId, setSelectedMapelId] = useState('');
+  const [selectedKelasIdMapel, setSelectedKelasIdMapel] = useState('');
   const [submittingMapel, setSubmittingMapel] = useState(false);
 
   // Fetch base metadata: Semesters, Gurus, Kelas, Mapel
@@ -112,7 +113,8 @@ export default function MappingAdminPage() {
         .select(`
           *,
           guru:profiles (*),
-          mapel:mapel (*)
+          mapel:mapel (*),
+          kelas:kelas (*)
         `)
         .eq('semester_id', semId)
         .is('deleted_at', null);
@@ -214,7 +216,7 @@ export default function MappingAdminPage() {
   // Save Guru Mapel Mapping
   const handleSaveMapel = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedGuruIdMapel || !selectedMapelId || !selectedSemesterId) return;
+    if (!selectedGuruIdMapel || !selectedMapelId || !selectedKelasIdMapel || !selectedSemesterId) return;
     setSubmittingMapel(true);
 
     try {
@@ -223,6 +225,7 @@ export default function MappingAdminPage() {
         .select('id')
         .eq('guru_id', selectedGuruIdMapel)
         .eq('mapel_id', selectedMapelId)
+        .eq('kelas_id', selectedKelasIdMapel)
         .eq('semester_id', selectedSemesterId)
         .order('deleted_at', { ascending: true, nullsFirst: true })
         .limit(1);
@@ -244,6 +247,7 @@ export default function MappingAdminPage() {
         const { error } = await supabase.from('guru_mapel').insert({
           guru_id: selectedGuruIdMapel,
           mapel_id: selectedMapelId,
+          kelas_id: selectedKelasIdMapel,
           semester_id: selectedSemesterId,
           updated_at: new Date().toISOString(),
         });
@@ -430,10 +434,12 @@ export default function MappingAdminPage() {
             <Button
               variant="primary"
               size="sm"
+              className="min-h-[44px]"
               leftIcon={<Plus className="w-4 h-4" />}
               onClick={() => {
                 setSelectedGuruIdMapel('');
                 setSelectedMapelId('');
+                setSelectedKelasIdMapel('');
                 setIsMapelModalOpen(true);
               }}
             >
@@ -447,14 +453,15 @@ export default function MappingAdminPage() {
                 <TableHead className="w-16">No</TableHead>
                 <TableHead>Nama Guru</TableHead>
                 <TableHead>Mata Pelajaran yang Diampu</TableHead>
+                <TableHead>Kelas</TableHead>
                 <TableHead className="text-right">Aksi</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {loading ? (
-                <TableEmpty colSpan={4} message="Memuat penugasan guru mata pelajaran..." />
+                <TableEmpty colSpan={5} message="Memuat penugasan guru mata pelajaran..." />
               ) : mapelMappings.length === 0 ? (
-                <TableEmpty colSpan={4} message="Belum ada penugasan guru mata pelajaran di semester ini." />
+                <TableEmpty colSpan={5} message="Belum ada penugasan guru mata pelajaran di semester ini." />
               ) : (
                 mapelMappings.map((item, index) => (
                   <TableRow key={item.id}>
@@ -472,13 +479,18 @@ export default function MappingAdminPage() {
                         {item.mapel?.nama}
                       </span>
                     </TableCell>
+                    <TableCell>
+                      <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200 font-semibold text-xs border border-slate-200 dark:border-slate-700">
+                        {item.kelas?.nama || 'Semua Kelas'}
+                      </span>
+                    </TableCell>
                     <TableCell className="text-right">
                       <button
                         type="button"
                         onClick={() => handleDeleteMapel(item.id)}
                         className="p-1.5 min-h-[44px] min-w-[44px] inline-flex items-center justify-center text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition cursor-pointer"
                         title="Hapus Penugasan"
-                        aria-label={`Hapus penugasan mapel ${item.mapel?.nama || ''} untuk ${item.guru?.full_name || 'Guru'}`.trim()}
+                        aria-label={`Hapus penugasan mapel ${item.mapel?.nama || ''} ${item.kelas?.nama || ''} untuk ${item.guru?.full_name || 'Guru'}`.trim()}
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -543,7 +555,7 @@ export default function MappingAdminPage() {
         isOpen={isMapelModalOpen}
         onClose={() => setIsMapelModalOpen(false)}
         title="Tugaskan Guru Mata Pelajaran"
-        description="Pilih guru dan mata pelajaran yang diampu."
+        description="Pilih guru, mata pelajaran, dan kelas yang diampu."
       >
         <form onSubmit={handleSaveMapel} className="space-y-4">
           <Select
@@ -570,15 +582,28 @@ export default function MappingAdminPage() {
             }))}
           />
 
+          <Select
+            label="Pilih Kelas"
+            value={selectedKelasIdMapel}
+            onChange={(e) => setSelectedKelasIdMapel(e.target.value)}
+            placeholder="-- Pilih Kelas --"
+            required
+            options={kelasList.map((k) => ({
+              value: k.id,
+              label: k.nama,
+            }))}
+          />
+
           <div className="flex justify-end gap-2 pt-4">
             <Button
               type="button"
               variant="outline"
+              className="min-h-[44px]"
               onClick={() => setIsMapelModalOpen(false)}
             >
               Batal
             </Button>
-            <Button type="submit" variant="primary" isLoading={submittingMapel}>
+            <Button type="submit" variant="primary" className="min-h-[44px]" isLoading={submittingMapel}>
               Tugaskan
             </Button>
           </div>

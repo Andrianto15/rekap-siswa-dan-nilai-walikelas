@@ -36,7 +36,10 @@ export async function updateSession(request: NextRequest) {
 
   // If user not authenticated and trying to access protected routes
   const isAuthRoute = pathname.startsWith('/login');
-  const isStaticAsset = /\.(?:svg|png|jpg|jpeg|gif|webp|ico|css|js|woff|woff2|ttf|eot)$/i.test(pathname);
+  const isProtectedPrefix = /^\/(?:api|admin|dashboard|siswa|nilai|kehadiran)(?:\/|$)/.test(pathname);
+  const isStaticAsset =
+    !isProtectedPrefix &&
+    /\.(?:svg|png|jpg|jpeg|gif|webp|ico|css|js|woff|woff2|ttf|eot)$/i.test(pathname);
   const isPublicRoute =
     pathname === '/' ||
     pathname.startsWith('/_next') ||

@@ -157,3 +157,25 @@
   - Seluruh 51 test suites lulus (348 tests passed), `tsc --noEmit` 0 error, `npm run lint` 0 error.
 - **PRD**:
   - Memperbarui Bagian 9 `doc/PRD.md` sesuai perbaikan Batch 4.
+
+## Versi 0.3.50
+### Remediasi Security Audit Menyeluruh (`/security-audit` Items 1–10)
+- **Hardening RLS, Cross-Teacher BOLA, Cross-Semester Integrity, & `guru_mapel.kelas_id` (`supabase/migrations/20261217000002_harden_rls_bola_semester_and_guru_mapel_kelas.sql`, `supabase/schema.sql`)**:
+  - Menambahkan `kelas_id` pada tabel `guru_mapel` beserta partial unique index `uq_guru_mapel_kelas_active` dan membatasi RLS `siswa`, `kehadiran`, `nilai`, dan `nilai_akhir` untuk guru mapel berdasarkan kelas dan semester penugasan.
+  - Menegakkan kepemilikan `guru_id = auth.uid()` pada `USING` & `WITH CHECK` kebijakan mutasi `komponen_nilai`, `nilai` (`kn.guru_id = auth.uid()`), dan `nilai_akhir` (mencegah cross-teacher BOLA).
+  - Menambahkan verifikasi integritas lintas semester (`s.semester_id = <table>.semester_id`, `kn.semester_id = nilai.semester_id`) pada `kehadiran`, `nilai`, dan `nilai_akhir`.
+  - Menambahkan `public.is_active_user()`, mengunci `set search_path = public, pg_temp` pada seluruh fungsi `SECURITY DEFINER`, dan mencegah non-admin mengubah `deleted_at` pada `profiles`.
+- **UI Mapping Guru Mapel per Kelas (`src/lib/types.ts`, `src/app/(dashboard)/admin/mapping/page.tsx`, `dashboard/page.tsx`, `admin/data/page.tsx`)**:
+  - Menambahkan pilihan kelas (`Select`) dan kolom kelas pada tab Guru Mapel di `/admin/mapping` dengan deduplikasi daftar mapel di dashboard dan supervisi admin.
+- **Migrasi `xlsx` -> `exceljs` (`package.json`, `src/lib/excel.ts`, `siswa/page.tsx`, `UploadNilaiModal.tsx`)**:
+  - Mengganti `xlsx@0.18.5` (CVE unpatched) dengan `exceljs`, membatasi unggahan ke `.xlsx` dan maksimal `5.000` baris (`MAX_EXCEL_ROWS`).
+- **Middleware, Rate Limit OCR, Security Headers, & Validasi Admin Users API (`src/lib/supabase/middleware.ts`, `src/lib/rate-limit.ts`, `src/app/api/kehadiran/scan-ocr/route.ts`, `next.config.ts`, `src/app/api/admin/users/**`)**:
+  - Memperbaiki celah bypass ekstensi statis pada rute terproteksi di middleware.
+  - Menambahkan rate limiter per user (`10` req/`10` menit), timeout `30` detik (`AbortSignal.timeout`), cek profil aktif (`403`), dan sanitasi pesan error upstream pada `/api/kehadiran/scan-ocr`.
+  - Menambahkan HTTP security headers (`CSP`, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, `HSTS`) pada `next.config.ts`.
+  - Menambahkan validasi UUID/email/nama/password, urutan update Auth sebelum `profiles`, dan sanitasi pesan error `500` pada API `/api/admin/users`.
+- **Testing & QA**:
+  - Menambahkan `tests/next-config.test.ts` serta memperbarui `tests/supabase/rls-security-schema.test.ts`, `tests/lib/excel.test.ts`, `tests/lib/siswa.test.ts`, `tests/lib/supabase/middleware.test.ts`, `tests/api/kehadiran-scan-ocr.test.ts`, `tests/api/admin-users.test.ts`, dan `tests/api/admin-users-id.test.ts`.
+  - Seluruh 52 test suites lulus (365 tests passed), `tsc --noEmit` 0 error, `npm run lint` 0 error.
+- **PRD**:
+  - Memperbarui `doc/PRD.md` (Bagian 6 & Bagian 9) sesuai seluruh perbaikan keamanan terbaru.

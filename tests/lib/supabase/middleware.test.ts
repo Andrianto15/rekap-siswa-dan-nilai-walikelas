@@ -153,4 +153,18 @@ describe('Supabase Middleware updateSession', () => {
     expect(json).toEqual({ error: 'Unauthorized' });
     expect(res.headers.get('location')).toBeNull();
   });
+
+  it('should NOT bypass auth for /api/* or /admin/* paths ending with static extensions', async () => {
+    mockSupabase.auth.getUser.mockResolvedValue({ data: { user: null } });
+
+    const reqApiJs = createMockRequest('http://localhost:3000/api/admin/users/fake.js');
+    const resApiJs = await updateSession(reqApiJs);
+    expect(resApiJs.status).toBe(401);
+    expect(await resApiJs.json()).toEqual({ error: 'Unauthorized' });
+
+    const reqAdminPng = createMockRequest('http://localhost:3000/admin/users.png');
+    const resAdminPng = await updateSession(reqAdminPng);
+    expect(resAdminPng.status).toBe(307);
+    expect(resAdminPng.headers.get('location')).toBe('http://localhost:3000/login');
+  });
 });

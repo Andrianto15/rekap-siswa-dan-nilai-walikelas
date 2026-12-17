@@ -1,15 +1,16 @@
-import type * as XLSXTypes from 'xlsx';
+import type ExcelJS from 'exceljs';
 
-async function loadXlsx() {
-  return import('xlsx');
+async function loadExcelJs() {
+  const mod = await import('exceljs');
+  return mod.default ?? mod;
 }
 
 /**
- * Trigger browser download for a workbook buffer
+ * Trigger browser download for an ExcelJS workbook buffer
  */
-function downloadWorkbook(XLSX: typeof XLSXTypes, workbook: XLSXTypes.WorkBook, filename: string) {
-  const excelBuffer = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' });
-  const blob = new Blob([excelBuffer], {
+async function downloadWorkbook(workbook: ExcelJS.Workbook, filename: string): Promise<void> {
+  const buffer = await workbook.xlsx.writeBuffer();
+  const blob = new Blob([buffer], {
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;charset=UTF-8',
   });
   const url = URL.createObjectURL(blob);
@@ -43,19 +44,18 @@ export async function downloadExcelTemplate(
   headers: string[],
   sampleRows: (string | number)[][] = []
 ): Promise<void> {
-  const XLSX = await loadXlsx();
+  const Excel = await loadExcelJs();
+  const workbook = new Excel.Workbook();
+  const worksheet = workbook.addWorksheet('Template');
+
   const safeHeaders = headers.map((h) => sanitizeExcelExportValue(h));
   const safeRows = sampleRows.map((row) => row.map((cell) => sanitizeExcelExportValue(cell)));
-  const wsData = [safeHeaders, ...safeRows];
-  const worksheet = XLSX.utils.aoa_to_sheet(wsData);
 
-  // Set column widths
-  worksheet['!cols'] = safeHeaders.map((h) => ({ wch: Math.max(h.length + 5, 18) }));
+  worksheet.addRow(safeHeaders);
+  safeRows.forEach((row) => worksheet.addRow(row));
+  worksheet.columns = safeHeaders.map((h) => ({ width: Math.max(String(h).length + 5, 18) }));
 
-  const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, worksheet, 'Template');
-
-  downloadWorkbook(XLSX, workbook, filename);
+  await downloadWorkbook(workbook, filename);
 }
 
 export type ExcelSheetData =
@@ -98,27 +98,46 @@ export function sanitizeSheetName(rawName: string, existingNames?: Set<string>):
   return candidate;
 }
 
-function buildWorksheet(XLSX: typeof XLSXTypes, data: ExcelSheetData, headers?: string[]): XLSXTypes.WorkSheet {
+function appendSheetToWorkbook(
+  workbook: ExcelJS.Workbook,
+  sheetName: string,
+  data: ExcelSheetData,
+  headers?: string[]
+): void {
+  const worksheet = workbook.addWorksheet(sheetName);
   const safeHeaders = headers?.map((h) => sanitizeExcelExportValue(h));
 
   if (Array.isArray(data) && data.length > 0 && Array.isArray(data[0])) {
-    const safeRows = (data as (string | number | null | undefined)[][]).map((row) =>
-      row.map((cell) => sanitizeExcelExportValue(cell))
-    );
-    const aoaData = safeHeaders ? [safeHeaders, ...safeRows] : safeRows;
-    return XLSX.utils.aoa_to_sheet(aoaData as (string | number)[][]);
-  }
-  if (Array.isArray(data) && data.length === 0 && safeHeaders) {
-    return XLSX.utils.aoa_to_sheet([safeHeaders]);
-  }
-  const safeJsonRows = (data as Record<string, unknown>[]).map((row) => {
-    const sanitized: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(row)) {
-      sanitized[k] = sanitizeExcelExportValue(v);
+    if (safeHeaders) {
+      worksheet.addRow(safeHeaders);
     }
-    return sanitized;
-  });
-  return XLSX.utils.json_to_sheet(safeJsonRows, { header: safeHeaders });
+    for (const row of data as (string | number | null | undefined)[][]) {
+      worksheet.addRow(row.map((cell) => sanitizeExcelExportValue(cell ?? '')));
+    }
+    return;
+  }
+
+  if (Array.isArray(data) && data.length === 0) {
+    if (safeHeaders) {
+      worksheet.addRow(safeHeaders);
+    }
+    return;
+  }
+
+  const jsonRows = data as Record<string, unknown>[];
+  const resolvedHeaders =
+    safeHeaders && safeHeaders.length > 0
+      ? safeHeaders
+      : Object.keys(jsonRows[0] || {}).map((k) => sanitizeExcelExportValue(k));
+
+  if (resolvedHeaders.length > 0) {
+    worksheet.addRow(resolvedHeaders);
+  }
+
+  for (const row of jsonRows) {
+    const values = resolvedHeaders.map((header) => sanitizeExcelExportValue(row[header] ?? ''));
+    worksheet.addRow(values);
+  }
 }
 
 /**
@@ -130,12 +149,11 @@ export async function exportToExcel(
   data: ExcelSheetData,
   headers?: string[]
 ): Promise<void> {
-  const XLSX = await loadXlsx();
-  const worksheet = buildWorksheet(XLSX, data, headers);
-  const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, worksheet, sanitizeSheetName(sheetName || 'Data'));
+  const Excel = await loadExcelJs();
+  const workbook = new Excel.Workbook();
+  appendSheetToWorkbook(workbook, sanitizeSheetName(sheetName || 'Data'), data, headers);
 
-  downloadWorkbook(XLSX, workbook, filename);
+  await downloadWorkbook(workbook, filename);
 }
 
 /**
@@ -146,23 +164,60 @@ export async function exportMultiSheetToExcel(filename: string, sheets: ExcelShe
     throw new Error('Minimal satu sheet diperlukan untuk ekspor Excel');
   }
 
-  const XLSX = await loadXlsx();
-  const workbook = XLSX.utils.book_new();
+  const Excel = await loadExcelJs();
+  const workbook = new Excel.Workbook();
   const usedNames = new Set<string>();
 
   sheets.forEach(({ sheetName, data, headers }) => {
-    const worksheet = buildWorksheet(XLSX, data, headers);
     const safeName = sanitizeSheetName(sheetName, usedNames);
-    XLSX.utils.book_append_sheet(workbook, worksheet, safeName);
+    appendSheetToWorkbook(workbook, safeName, data, headers);
   });
 
-  downloadWorkbook(XLSX, workbook, filename);
+  await downloadWorkbook(workbook, filename);
 }
 
 export const MAX_EXCEL_FILE_SIZE = 2 * 1024 * 1024; // 2MB
+export const MAX_EXCEL_ROWS = 5000;
+
+function formatCellValue(value: ExcelJS.CellValue): string {
+  if (value === null || value === undefined) return '';
+  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+    return String(value);
+  }
+  if (value instanceof Date) {
+    return value.toISOString();
+  }
+  if (typeof value === 'object') {
+    if ('richText' in value && Array.isArray(value.richText)) {
+      return value.richText.map((part) => part.text || '').join('');
+    }
+    if ('result' in value && value.result !== undefined && value.result !== null) {
+      return formatCellValue(value.result as ExcelJS.CellValue);
+    }
+    if ('text' in value && typeof value.text === 'string') {
+      return value.text;
+    }
+  }
+  return String(value);
+}
+
+function readFileAsArrayBuffer(file: File): Promise<ArrayBuffer> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      if (e.target?.result instanceof ArrayBuffer) {
+        resolve(e.target.result);
+      } else {
+        reject(new Error('Gagal membaca file Excel'));
+      }
+    };
+    reader.onerror = (err) => reject(err);
+    reader.readAsArrayBuffer(file);
+  });
+}
 
 /**
- * Parse uploaded Excel (.xlsx, .xls) file into an array of objects
+ * Parse uploaded Excel (.xlsx) file into an array of objects
  */
 export async function parseExcelFile<T = Record<string, unknown>>(file: File): Promise<T[]> {
   if (file.size > MAX_EXCEL_FILE_SIZE) {
@@ -170,36 +225,53 @@ export async function parseExcelFile<T = Record<string, unknown>>(file: File): P
   }
 
   const lowerName = file.name.toLowerCase();
-  if (!lowerName.endsWith('.xlsx') && !lowerName.endsWith('.xls')) {
-    throw new Error('Format file tidak didukung. Harap unggah file .xlsx atau .xls');
+  if (!lowerName.endsWith('.xlsx')) {
+    throw new Error('Format file tidak didukung. Harap unggah file .xlsx');
   }
 
-  const XLSX = await loadXlsx();
+  const arrayBuffer = await readFileAsArrayBuffer(file);
+  const Excel = await loadExcelJs();
+  const workbook = new Excel.Workbook();
+  await workbook.xlsx.load(arrayBuffer);
 
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
+  const worksheet = workbook.worksheets[0];
+  if (!worksheet || worksheet.rowCount === 0) {
+    return [];
+  }
 
-    reader.onload = (e) => {
-      try {
-        const data = new Uint8Array(e.target?.result as ArrayBuffer);
-        const workbook = XLSX.read(data, { type: 'array' });
+  if (worksheet.rowCount > MAX_EXCEL_ROWS + 1) {
+    throw new Error(`Jumlah baris melebihi batas maksimal ${MAX_EXCEL_ROWS} baris`);
+  }
 
-        const firstSheetName = workbook.SheetNames[0];
-        const worksheet = workbook.Sheets[firstSheetName];
+  const headerRow = worksheet.getRow(1);
+  const headers: string[] = [];
+  const colCount = Math.max(headerRow.cellCount, worksheet.columnCount);
 
-        // Parse as JSON array of objects
-        const jsonData = XLSX.utils.sheet_to_json<T>(worksheet, {
-          defval: '',
-          raw: false,
-        });
+  for (let col = 1; col <= colCount; col += 1) {
+    const rawHeader = formatCellValue(headerRow.getCell(col).value).trim();
+    headers[col] = rawHeader || `__EMPTY_${col}`;
+  }
 
-        resolve(jsonData);
-      } catch (error) {
-        reject(error);
+  const rows: T[] = [];
+  for (let rowIdx = 2; rowIdx <= worksheet.rowCount; rowIdx += 1) {
+    const row = worksheet.getRow(rowIdx);
+    const obj: Record<string, string> = {};
+    let hasValue = false;
+
+    for (let col = 1; col <= colCount; col += 1) {
+      const key = headers[col];
+      if (!key) continue;
+      const cellVal = formatCellValue(row.getCell(col).value);
+      if (cellVal !== '') {
+        hasValue = true;
       }
-    };
+      obj[key] = cellVal;
+    }
 
-    reader.onerror = (err) => reject(err);
-    reader.readAsArrayBuffer(file);
-  });
+    if (hasValue) {
+      rows.push(obj as T);
+    }
+  }
+
+  return rows;
 }

@@ -6,7 +6,7 @@ import {
   sanitizeExcelExportValue,
   sanitizeSheetName,
 } from '@/lib/excel';
-import * as XLSX from 'xlsx';
+import ExcelJS from 'exceljs';
 
 describe('excel.ts', () => {
   let appendChildSpy: jest.SpyInstance;
@@ -75,14 +75,14 @@ describe('excel.ts', () => {
   describe('parseExcelFile', () => {
     it('should parse an Excel file and resolve with JSON data', async () => {
       // Create a small xlsx workbook in-memory
-      const ws = XLSX.utils.aoa_to_sheet([
+      const wb = new ExcelJS.Workbook();
+      const ws = wb.addWorksheet('Sheet1');
+      ws.addRows([
         ['NISN', 'Nama'],
         ['001', 'Ani'],
         ['002', 'Budi'],
       ]);
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, 'Sheet1');
-      const buffer = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+      const buffer = await wb.xlsx.writeBuffer();
 
       const file = new File([buffer], 'test.xlsx', {
         type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -123,10 +123,27 @@ describe('excel.ts', () => {
       await expect(parseExcelFile(file)).rejects.toThrow('Ukuran file melebihi batas maksimal 2MB');
     });
 
-    it('should reject file with unsupported extension (SEC-06)', async () => {
-      const file = new File(['test content'], 'malicious.exe');
+    it('should reject file with unsupported extension or legacy .xls (SEC-06)', async () => {
+      const exeFile = new File(['test content'], 'malicious.exe');
+      await expect(parseExcelFile(exeFile)).rejects.toThrow('Format file tidak didukung');
 
-      await expect(parseExcelFile(file)).rejects.toThrow('Format file tidak didukung');
+      const xlsFile = new File(['test content'], 'legacy.xls');
+      await expect(parseExcelFile(xlsFile)).rejects.toThrow('Format file tidak didukung');
+    });
+
+    it('should reject file exceeding MAX_EXCEL_ROWS (5000)', async () => {
+      const wb = new ExcelJS.Workbook();
+      const ws = wb.addWorksheet('Sheet1');
+      ws.addRow(['NIS', 'Nama']);
+      for (let i = 0; i < 5001; i += 1) {
+        ws.addRow([String(i), `Siswa ${i}`]);
+      }
+      const buffer = await wb.xlsx.writeBuffer();
+      const file = new File([buffer], 'too-many-rows.xlsx', {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      });
+
+      await expect(parseExcelFile(file)).rejects.toThrow('Jumlah baris melebihi batas maksimal 5000 baris');
     });
   });
 
@@ -162,7 +179,7 @@ describe('excel.ts', () => {
 
   describe('exportMultiSheetToExcel', () => {
     it('should create one workbook with multiple sheets and trigger single download', async () => {
-      const appendSheetSpy = jest.spyOn(XLSX.utils, 'book_append_sheet');
+      const addWorksheetSpy = jest.spyOn(ExcelJS.Workbook.prototype, 'addWorksheet');
 
       await exportMultiSheetToExcel('Rekap_Semua_Kelas.xlsx', [
         {
@@ -177,9 +194,9 @@ describe('excel.ts', () => {
         },
       ]);
 
-      expect(appendSheetSpy).toHaveBeenCalledTimes(2);
-      expect(appendSheetSpy.mock.calls[0][2]).toBe('X IPA 1');
-      expect(appendSheetSpy.mock.calls[1][2]).toBe('X IPA 2');
+      expect(addWorksheetSpy).toHaveBeenCalledTimes(2);
+      expect(addWorksheetSpy.mock.calls[0][0]).toBe('X IPA 1');
+      expect(addWorksheetSpy.mock.calls[1][0]).toBe('X IPA 2');
       expect(appendChildSpy).toHaveBeenCalledTimes(1);
       const anchor = appendChildSpy.mock.calls[0][0] as HTMLAnchorElement;
       expect(anchor.download).toBe('Rekap_Semua_Kelas.xlsx');

@@ -150,10 +150,14 @@ export default function DashboardPage() {
             .is('deleted_at', null);
 
           if (gmData) {
-            const mapels = gmData
-              .map((item) => (item as unknown as GuruMapel).mapel)
-              .filter(Boolean) as Mapel[];
-            setAmpuMapels(mapels);
+            const uniqueMapels = new Map<string, Mapel>();
+            gmData.forEach((item) => {
+              const m = (item as unknown as GuruMapel).mapel;
+              if (m && !uniqueMapels.has(m.id)) {
+                uniqueMapels.set(m.id, m);
+              }
+            });
+            setAmpuMapels(Array.from(uniqueMapels.values()));
           }
         }
       }

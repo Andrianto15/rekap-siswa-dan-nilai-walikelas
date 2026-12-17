@@ -242,5 +242,65 @@ describe('API /api/admin/users', () => {
       expect(json.error).toBe('Profile upsert failed');
       expect(mockAdminClient.auth.admin.deleteUser).toHaveBeenCalledWith('u2');
     });
+
+    it('should return 400 on invalid email, short password, or empty/oversized full_name', async () => {
+      const badEmail = await POST(
+        new Request('http://localhost/api/admin/users', {
+          method: 'POST',
+          body: JSON.stringify({
+            email: 'not-an-email',
+            password: 'Password123!',
+            full_name: 'Guru',
+          }),
+        })
+      );
+      expect(badEmail.status).toBe(400);
+
+      const shortPass = await POST(
+        new Request('http://localhost/api/admin/users', {
+          method: 'POST',
+          body: JSON.stringify({
+            email: 'guru@school.test',
+            password: 'short',
+            full_name: 'Guru',
+          }),
+        })
+      );
+      expect(shortPass.status).toBe(400);
+
+      const blankName = await POST(
+        new Request('http://localhost/api/admin/users', {
+          method: 'POST',
+          body: JSON.stringify({
+            email: 'guru@school.test',
+            password: 'Password123!',
+            full_name: '   ',
+          }),
+        })
+      );
+      expect(blankName.status).toBe(400);
+      expect(mockAdminClient.auth.admin.createUser).not.toHaveBeenCalled();
+    });
+
+    it('should not leak raw exception details on 500 error', async () => {
+      mockAdminClient.auth.admin.createUser.mockRejectedValueOnce(
+        new Error('SENSITIVE_INTERNAL_STACK_DETAIL')
+      );
+
+      const res = await POST(
+        new Request('http://localhost/api/admin/users', {
+          method: 'POST',
+          body: JSON.stringify({
+            email: 'guru@school.test',
+            password: 'Password123!',
+            full_name: 'Guru',
+          }),
+        })
+      );
+      const json = await res.json();
+
+      expect(res.status).toBe(500);
+      expect(json.error).not.toContain('SENSITIVE_INTERNAL_STACK_DETAIL');
+    });
   });
 });

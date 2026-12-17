@@ -1,7 +1,9 @@
 import { NextResponse } from 'next/server';
 import { createAdminClient, createClient } from '@/lib/supabase/server';
 
-// GET: List all users and profiles
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MIN_PASSWORD_LENGTH = 8;
+const MAX_FULL_NAME_LENGTH = 120;
 export async function GET() {
   try {
     const supabaseUser = await createClient();
@@ -59,9 +61,9 @@ export async function GET() {
     }));
 
     return NextResponse.json({ users: enrichedProfiles });
-  } catch (err: unknown) {
+  } catch {
     return NextResponse.json(
-      { error: (err as Error).message || 'Failed to fetch users' },
+      { error: 'Gagal memuat daftar pengguna.' },
       { status: 500 }
     );
   }
@@ -97,6 +99,31 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Email, password, and name are required' }, { status: 400 });
     }
 
+    if (typeof email !== 'string' || !EMAIL_REGEX.test(email.trim())) {
+      return NextResponse.json({ error: 'Format email tidak valid' }, { status: 400 });
+    }
+
+    if (
+      typeof full_name !== 'string' ||
+      full_name.trim().length === 0 ||
+      full_name.trim().length > MAX_FULL_NAME_LENGTH
+    ) {
+      return NextResponse.json(
+        { error: `Nama lengkap wajib diisi (maksimal ${MAX_FULL_NAME_LENGTH} karakter)` },
+        { status: 400 }
+      );
+    }
+
+    if (typeof password !== 'string' || password.length < MIN_PASSWORD_LENGTH) {
+      return NextResponse.json(
+        { error: `Kata sandi minimal ${MIN_PASSWORD_LENGTH} karakter` },
+        { status: 400 }
+      );
+    }
+
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanFullName = full_name.trim();
+
     const resolvedRole = role ?? 'guru';
     if (resolvedRole !== 'admin' && resolvedRole !== 'guru') {
       return NextResponse.json({ error: 'Role tidak valid (harus admin atau guru)' }, { status: 400 });
@@ -106,11 +133,11 @@ export async function POST(request: Request) {
 
     // Create user in Supabase Auth
     const { data: newAuthUser, error: authError } = await supabaseAdmin.auth.admin.createUser({
-      email,
+      email: cleanEmail,
       password,
       email_confirm: true,
       user_metadata: {
-        full_name,
+        full_name: cleanFullName,
         role: resolvedRole,
       },
     });
@@ -124,7 +151,7 @@ export async function POST(request: Request) {
       .from('profiles')
       .upsert({
         id: newAuthUser.user.id,
-        full_name,
+        full_name: cleanFullName,
         role: resolvedRole,
         updated_at: new Date().toISOString(),
       })
@@ -142,9 +169,9 @@ export async function POST(request: Request) {
         email: newAuthUser.user.email,
       },
     });
-  } catch (err: unknown) {
+  } catch {
     return NextResponse.json(
-      { error: (err as Error).message || 'Failed to create user' },
+      { error: 'Gagal membuat akun pengguna.' },
       { status: 500 }
     );
   }

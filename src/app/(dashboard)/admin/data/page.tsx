@@ -154,9 +154,14 @@ export default function AdminViewAllDataPage() {
         .is('deleted_at', null);
 
       if (gmData && gmData.length > 0) {
-        const mapels = gmData
-          .map((item) => (item as unknown as GuruMapel).mapel)
-          .filter(Boolean) as Mapel[];
+        const uniqueMapels = new Map<string, Mapel>();
+        gmData.forEach((item) => {
+          const m = (item as unknown as GuruMapel).mapel;
+          if (m && !uniqueMapels.has(m.id)) {
+            uniqueMapels.set(m.id, m);
+          }
+        });
+        const mapels = Array.from(uniqueMapels.values());
         setTeacherMapels(mapels);
         if (mapels.length > 0) {
           setSelectedMapelId(mapels[0].id);
