@@ -294,7 +294,10 @@ export default function RekapNilaiPage() {
       return;
     }
 
-    const { headers, rows } = buildRekapNilaiSheetData(rankedData, komponenList);
+    const alphabeticalData = [...rankedData].sort((a, b) =>
+      a.siswa.nama.localeCompare(b.siswa.nama)
+    );
+    const { headers, rows } = buildRekapNilaiSheetData(alphabeticalData, komponenList);
 
     exportToExcel(
       `Rekap_Nilai_${currentKelasName}_${currentMapelName}.xlsx`,
@@ -383,7 +386,7 @@ export default function RekapNilaiPage() {
             nilaiList: allNilai.filter((n) => classStudentIds.has(n.siswa_id)),
             nilaiAkhirList: allNilaiAkhir.filter((na) => classStudentIds.has(na.siswa_id)),
             attendanceRecords: allAttendance.filter((a) => classStudentIds.has(a.siswa_id)),
-            sortMode,
+            sortMode: 'alphabetical',
           });
 
           const { headers, rows } = buildRekapNilaiSheetData(classRanked, komponenList);

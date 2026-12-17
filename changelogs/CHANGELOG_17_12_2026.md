@@ -24,6 +24,7 @@
   - Mengekstrak `getPredikatInfo`, `getPredikatLabel`, `buildRekapNilaiList`, dan `buildRekapNilaiSheetData` agar dipakai ulang antara ekspor 1 kelas dan semua kelas.
 - **Dropdown 2 Opsi Unduh Excel (`src/app/(dashboard)/nilai/page.tsx`)**:
   - Mengubah tombol `Unduh Excel` menjadi dropdown 2 opsi ramah mobile (`min-h-[44px]`): **Kelas Ini** (1 sheet) dan **Semua Kelas** (batch query per semester & mapel aktif, 1 sheet per kelas non-kosong).
+  - Mengatur hasil ekspor Excel (baik `Kelas Ini` maupun `Semua Kelas`) agar selalu diurutkan berdasarkan nama siswa (A-Z) dengan tetap mempertahankan nilai kolom `Peringkat`.
 - **Testing & QA**:
   - Menambahkan unit test di `tests/lib/excel.test.ts`, `tests/lib/rekap-nilai-export.test.ts`, dan `tests/app/nilai.test.tsx`.
 - **PRD**:

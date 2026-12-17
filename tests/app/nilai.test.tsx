@@ -41,10 +41,12 @@ const mockState = {
   komponen_nilai: [{ id: 'komp-1', mapel_id: 'm-1', semester_id: 'sem-1', nama: 'UH 1', bobot: 100, urutan: 1 }],
   siswa: [
     { id: 's-1', nis: '101', nisn: '001', nama: 'Ani', jenis_kelamin: 'P', kelas_id: 'k-1', semester_id: 'sem-1' },
+    { id: 's-3', nis: '103', nisn: '003', nama: 'Zaki', jenis_kelamin: 'L', kelas_id: 'k-1', semester_id: 'sem-1' },
     { id: 's-2', nis: '102', nisn: '002', nama: 'Budi', jenis_kelamin: 'L', kelas_id: 'k-2', semester_id: 'sem-1' },
   ],
   nilai: [
     { id: 'n-1', siswa_id: 's-1', komponen_nilai_id: 'komp-1', semester_id: 'sem-1', nilai: 88 },
+    { id: 'n-3', siswa_id: 's-3', komponen_nilai_id: 'komp-1', semester_id: 'sem-1', nilai: 98 },
     { id: 'n-2', siswa_id: 's-2', komponen_nilai_id: 'komp-1', semester_id: 'sem-1', nilai: 95 },
   ],
   nilai_akhir: [],
@@ -103,6 +105,7 @@ describe('RekapNilaiPage Excel Export Options', () => {
     jest.clearAllMocks();
     mockState.siswa = [
       { id: 's-1', nis: '101', nisn: '001', nama: 'Ani', jenis_kelamin: 'P', kelas_id: 'k-1', semester_id: 'sem-1' },
+      { id: 's-3', nis: '103', nisn: '003', nama: 'Zaki', jenis_kelamin: 'L', kelas_id: 'k-1', semester_id: 'sem-1' },
       { id: 's-2', nis: '102', nisn: '002', nama: 'Budi', jenis_kelamin: 'L', kelas_id: 'k-2', semester_id: 'sem-1' },
     ];
   });
@@ -131,6 +134,9 @@ describe('RekapNilaiPage Excel Export Options', () => {
       expect.any(Array),
       expect.any(Array)
     );
+    const exportedRows = (exportToExcel as jest.Mock).mock.calls[0][2];
+    expect(exportedRows.map((r: (string | number)[]) => r[3])).toEqual(['Ani', 'Zaki']);
+    expect(exportedRows.map((r: (string | number)[]) => r[0])).toEqual([2, 1]);
   });
 
   it('exports 1 multi-sheet Excel file for all non-empty classes when "Semua Kelas" is clicked', async () => {
@@ -151,6 +157,8 @@ describe('RekapNilaiPage Excel Export Options', () => {
     expect(filename).toBe('Rekap_Nilai_Semua_Kelas_Matematika.xlsx');
     expect(sheets).toHaveLength(2); // X IPA 3 has 0 students so skipped
     expect(sheets[0].sheetName).toBe('X IPA 1');
+    expect(sheets[0].data.map((r: (string | number)[]) => r[3])).toEqual(['Ani', 'Zaki']);
+    expect(sheets[0].data.map((r: (string | number)[]) => r[0])).toEqual([2, 1]);
     expect(sheets[1].sheetName).toBe('X IPA 2');
     expect(mockToastSuccess).toHaveBeenCalled();
   });

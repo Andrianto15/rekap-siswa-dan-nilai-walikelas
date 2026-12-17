@@ -217,7 +217,7 @@ Aplikasi web **mobile-first** untuk guru wali kelas dalam mengelola **rekap keha
 - **Integrasi Absensi & Ekspor Excel pada Rekap Nilai & Ranking (`/nilai`)**:
   - Tabel Rekap Nilai menyajikan kolom informasi absensi per mata pelajaran (S, I, A, D) di samping rekapitulasi komponen nilai, rata-rata, nilai akhir, dan ranking.
   - Ekspor Excel rekap nilai menyertakan kolom rincian ketidakhadiran per mapel secara otomatis.
-  - Tombol **Unduh Excel** menyediakan 2 opsi dropdown: **Kelas Ini** (1 sheet untuk kelas aktif, file `Rekap_Nilai_<Kelas>_<Mapel>.xlsx`) dan **Semua Kelas** (1 file `Rekap_Nilai_Semua_Kelas_<Mapel>.xlsx` dengan 1 sheet per kelas non-kosong untuk mapel aktif, sanitasi nama sheet maks 31 karakter & unik, urutan mengikuti `sortMode` aktif).
+  - Tombol **Unduh Excel** menyediakan 2 opsi dropdown: **Kelas Ini** (1 sheet untuk kelas aktif, file `Rekap_Nilai_<Kelas>_<Mapel>.xlsx`) dan **Semua Kelas** (1 file `Rekap_Nilai_Semua_Kelas_<Mapel>.xlsx` dengan 1 sheet per kelas non-kosong untuk mapel aktif, sanitasi nama sheet maks 31 karakter & unik). Hasil ekspor Excel selalu diurutkan berdasarkan nama siswa (A-Z) dengan kolom `Peringkat` tetap terisi sesuai nilai akhir.
 - **Tabel Kelola Kelas (Admin)**:
   - Kolom Nama Kelas pada tabel Kelola Kelas (`/admin/kelas`) hanya menampilkan teks nama kelas (`"Kelas [nama]"`) tanpa kotak badge nama kelas ganda/redundan di sampingnya.
 - **Dropdown Pemilihan Kelas**:
