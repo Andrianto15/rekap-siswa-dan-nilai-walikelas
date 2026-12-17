@@ -2,6 +2,17 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+@theme inline {
+  --color-brand: var(--color-primary);
+  --color-brand-hover: var(--color-primary-hover);
+  --color-brand-accent: var(--color-accent);
+  --color-surface: var(--bg-card);
+  --color-canvas: var(--bg-main);
+  --color-border-subtle: var(--border-card);
+  --color-ink: var(--text-main);
+  --color-ink-muted: var(--text-muted);
+}
+
 @layer base {
   :root {
     /* Brand Primary & Accent (DESIGN.md) */
@@ -72,6 +83,11 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
+
+  :where(a, button, input, select, textarea, [tabindex]:not([tabindex="-1"])):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
 }
 
 /* Custom scrollbar */
@@ -91,6 +107,14 @@
 
 ::-webkit-scrollbar-thumb:hover {
   background: #94a3b8;
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  background: #334155;
+}
+
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: #475569;
 }
 
 /* Mobile ergonomics & Safe area insets */

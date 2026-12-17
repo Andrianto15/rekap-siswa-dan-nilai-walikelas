@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState, useCallback, useMemo, Suspense } from 'react';
+import React, { useEffect, useState, useCallback, useMemo, useRef, Suspense } from 'react';
 import {
   CalendarCheck2,
   Calendar as CalendarIcon,
@@ -97,6 +97,16 @@ function InputKehadiranContent() {
   const [initialGridStatusMap, setInitialGridStatusMap] = useState<Record<string, KehadiranStatus | null>>({});
   // Hovered day for vertical matrix column highlight
   const [hoveredDay, setHoveredDay] = useState<number | null>(null);
+  const [activeGridCell, setActiveGridCell] = useState<{ row: number; col: number }>({ row: 0, col: 0 });
+  const gridTableRef = useRef<HTMLTableElement>(null);
+
+  const moveGridFocus = useCallback((nextRow: number, nextCol: number) => {
+    setActiveGridCell({ row: nextRow, col: nextCol });
+    const target = gridTableRef.current?.querySelector<HTMLElement>(
+      `[data-grid-cell="${nextRow}-${nextCol}"]`
+    );
+    target?.focus();
+  }, []);
 
   // Keseluruhan Numeric Monthly States
   const [keseluruhanRecords, setKeseluruhanRecords] = useState<KehadiranKeseluruhan[]>([]);
@@ -1260,12 +1270,12 @@ function InputKehadiranContent() {
 
       {/* MODE 2: MONTHLY GRID MATRIX VIEW */}
       {subMode === 'mapel' && mode === 'grid' && (
-        <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
-          <div className="p-4 bg-slate-50/80 border-b border-slate-200 flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-600">
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-xs">
+          <div className="p-4 bg-slate-50/80 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">
               Matrix Presensi Bulanan ({daysInMonth} Hari)
             </span>
-            <div className="flex items-center gap-2 text-[11px] text-slate-500">
+            <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-600 dark:text-slate-400">
               <span>Keterangan:</span>
               <Badge variant="hadir" size="sm">Hadir (-)</Badge>
               <Badge variant="sakit" size="sm">S</Badge>
@@ -1275,19 +1285,20 @@ function InputKehadiranContent() {
             </div>
           </div>
 
-          <div className="overflow-auto max-h-[calc(100vh-280px)] min-h-[340px] border-t border-slate-200">
+          <div className="overflow-auto max-h-[calc(100vh-280px)] min-h-[340px] border-t border-slate-200 dark:border-slate-800">
             <table
+              ref={gridTableRef}
               role="grid"
               aria-label="Matriks Kehadiran Bulanan"
               onMouseLeave={() => setHoveredDay(null)}
               className="w-full text-xs text-center border-collapse"
             >
-              <thead className="bg-slate-100 text-slate-700 font-semibold border-b border-slate-200 sticky top-0 z-20 shadow-xs">
+              <thead className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold border-b border-slate-200 dark:border-slate-700 sticky top-0 z-20 shadow-xs">
                 <tr role="row">
                   <th
                     role="columnheader"
                     onMouseEnter={() => setHoveredDay(null)}
-                    className="p-2.5 text-left sticky top-0 left-0 bg-slate-100 z-30 min-w-[160px] border-r border-b border-slate-200"
+                    className="p-2.5 text-left sticky top-0 left-0 bg-slate-100 dark:bg-slate-800 z-30 min-w-[160px] border-r border-b border-slate-200 dark:border-slate-700"
                   >
                     Nama Siswa
                   </th>
@@ -1298,10 +1309,10 @@ function InputKehadiranContent() {
                         key={d}
                         role="columnheader"
                         onMouseEnter={() => setHoveredDay(d)}
-                        className={`p-2 w-8 border-r border-b border-slate-200 last:border-r-0 sticky top-0 z-20 cursor-pointer transition-colors ${
+                        className={`p-2 min-w-[40px] sm:min-w-[36px] border-r border-b border-slate-200 dark:border-slate-700 last:border-r-0 sticky top-0 z-20 cursor-pointer transition-colors ${
                           isColHovered
-                            ? 'bg-blue-100 text-blue-800 font-bold shadow-xs'
-                            : 'bg-slate-100 text-slate-700'
+                            ? 'bg-blue-100 dark:bg-blue-950/70 text-blue-800 dark:text-blue-200 font-bold shadow-xs'
+                            : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200'
                         }`}
                       >
                         {d}
@@ -1310,37 +1321,40 @@ function InputKehadiranContent() {
                   })}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {loading ? (
                   <tr role="row">
-                    <td colSpan={daysInMonth + 1} className="py-10 text-slate-400">
+                    <td colSpan={daysInMonth + 1} className="py-10 text-slate-500 dark:text-slate-400">
                       Memuat matrix kehadiran...
                     </td>
                   </tr>
                 ) : siswaList.length === 0 ? (
                   <tr role="row">
-                    <td colSpan={daysInMonth + 1} className="py-10 text-slate-400">
+                    <td colSpan={daysInMonth + 1} className="py-10 text-slate-500 dark:text-slate-400">
                       Belum ada siswa di kelas ini.
                     </td>
                   </tr>
                 ) : (
-                  siswaList.map((siswa) => (
-                    <tr key={siswa.id} role="row" className="group hover:bg-blue-50/80 transition-colors">
+                  siswaList.map((siswa, rowIdx) => (
+                    <tr key={siswa.id} role="row" className="group hover:bg-blue-50/80 dark:hover:bg-slate-800/70 transition-colors">
                       <td
                         role="rowheader"
                         onMouseEnter={() => setHoveredDay(null)}
-                        className="p-2.5 text-left sticky left-0 bg-white group-hover:bg-blue-50/80 z-10 border-r border-slate-200 max-w-[200px] transition-colors"
+                        className="p-2.5 text-left sticky left-0 bg-white dark:bg-slate-900 group-hover:bg-blue-50/80 dark:group-hover:bg-slate-800/90 z-10 border-r border-slate-200 dark:border-slate-800 max-w-[200px] transition-colors"
                       >
-                        <div className="font-semibold text-slate-900 truncate">{siswa.nama}</div>
-                        <div className="text-[10px] font-mono text-slate-400 truncate">
+                        <div className="font-semibold text-slate-900 dark:text-slate-100 truncate">{siswa.nama}</div>
+                        <div className="text-[10px] font-mono text-slate-500 dark:text-slate-400 truncate">
                           NIS: {siswa.nis}{siswa.nisn ? ` • NISN: ${siswa.nisn}` : ''}
                         </div>
                       </td>
-                      {Array.from({ length: daysInMonth }, (_, i) => i + 1).map((d) => {
+                      {Array.from({ length: daysInMonth }, (_, i) => i + 1).map((d, colIdx) => {
                         const dateStr = `${gridYear}-${String(gridMonth).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
                         const key = `${siswa.id}_${dateStr}`;
                         const status = gridStatusMap[key] || null;
                         const isColHovered = hoveredDay === d;
+                        const isActiveCell =
+                          Math.min(activeGridCell.row, Math.max(0, siswaList.length - 1)) === rowIdx &&
+                          Math.min(activeGridCell.col, Math.max(0, daysInMonth - 1)) === colIdx;
                         const statusLabel =
                           status === 'S'
                             ? 'Sakit'
@@ -1356,35 +1370,58 @@ function InputKehadiranContent() {
                           <td
                             key={d}
                             role="gridcell"
-                            tabIndex={0}
+                            data-grid-cell={`${rowIdx}-${colIdx}`}
+                            tabIndex={isActiveCell ? 0 : -1}
                             onMouseEnter={() => setHoveredDay(d)}
-                            onClick={() => handleCycleGridCell(siswa.id, d)}
+                            onFocus={() => setActiveGridCell({ row: rowIdx, col: colIdx })}
+                            onClick={() => {
+                              setActiveGridCell({ row: rowIdx, col: colIdx });
+                              handleCycleGridCell(siswa.id, d);
+                            }}
                             onKeyDown={(e) => {
                               if (e.key === 'Enter' || e.key === ' ') {
                                 e.preventDefault();
                                 handleCycleGridCell(siswa.id, d);
+                              } else if (e.key === 'ArrowRight') {
+                                e.preventDefault();
+                                moveGridFocus(rowIdx, Math.min(daysInMonth - 1, colIdx + 1));
+                              } else if (e.key === 'ArrowLeft') {
+                                e.preventDefault();
+                                moveGridFocus(rowIdx, Math.max(0, colIdx - 1));
+                              } else if (e.key === 'ArrowDown') {
+                                e.preventDefault();
+                                moveGridFocus(Math.min(siswaList.length - 1, rowIdx + 1), colIdx);
+                              } else if (e.key === 'ArrowUp') {
+                                e.preventDefault();
+                                moveGridFocus(Math.max(0, rowIdx - 1), colIdx);
+                              } else if (e.key === 'Home') {
+                                e.preventDefault();
+                                moveGridFocus(rowIdx, 0);
+                              } else if (e.key === 'End') {
+                                e.preventDefault();
+                                moveGridFocus(rowIdx, daysInMonth - 1);
                               }
                             }}
-                            className={`p-1 border-r border-slate-100 last:border-r-0 cursor-pointer font-bold select-none transition focus:outline-none focus:ring-2 focus:ring-blue-500 focus:z-10 ${
+                            className={`p-1 min-w-[40px] sm:min-w-[36px] min-h-[44px] h-11 border-r border-slate-100 dark:border-slate-800 last:border-r-0 cursor-pointer font-bold select-none transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4682b4] focus:z-10 ${
                               status === 'S'
                                 ? isColHovered
-                                  ? 'bg-amber-200 text-amber-900 shadow-xs'
-                                  : 'bg-amber-100 text-amber-800 hover:bg-amber-200'
+                                  ? 'bg-amber-200 dark:bg-amber-900/60 text-amber-900 dark:text-amber-200 shadow-xs'
+                                  : 'bg-amber-100 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 hover:bg-amber-200 dark:hover:bg-amber-900/60'
                                 : status === 'I'
                                 ? isColHovered
-                                  ? 'bg-blue-200 text-blue-900 shadow-xs'
-                                  : 'bg-blue-100 text-blue-800 hover:bg-blue-200'
+                                  ? 'bg-sky-200 dark:bg-sky-900/60 text-sky-900 dark:text-sky-200 shadow-xs'
+                                  : 'bg-sky-100 dark:bg-sky-950/50 text-sky-800 dark:text-sky-300 hover:bg-sky-200 dark:hover:bg-sky-900/60'
                                 : status === 'A'
                                 ? isColHovered
-                                  ? 'bg-rose-200 text-rose-900 shadow-xs'
-                                  : 'bg-rose-100 text-rose-800 hover:bg-rose-200'
+                                  ? 'bg-rose-200 dark:bg-rose-900/60 text-rose-900 dark:text-rose-200 shadow-xs'
+                                  : 'bg-rose-100 dark:bg-rose-950/50 text-rose-800 dark:text-rose-300 hover:bg-rose-200 dark:hover:bg-rose-900/60'
                                 : status === 'D'
                                 ? isColHovered
-                                  ? 'bg-purple-200 text-purple-900 shadow-xs'
-                                  : 'bg-purple-100 text-purple-800 hover:bg-purple-200'
+                                  ? 'bg-teal-200 dark:bg-teal-900/60 text-teal-900 dark:text-teal-200 shadow-xs'
+                                  : 'bg-teal-100 dark:bg-teal-950/50 text-teal-800 dark:text-teal-300 hover:bg-teal-200 dark:hover:bg-teal-900/60'
                                 : isColHovered
-                                ? 'bg-blue-100 text-blue-950 font-bold group-hover:bg-blue-200 hover:!bg-blue-300 hover:!text-blue-950'
-                                : 'group-hover:bg-blue-50 hover:!bg-blue-100 text-slate-500 font-bold'
+                                ? 'bg-blue-100 dark:bg-blue-950/60 text-blue-950 dark:text-blue-100 font-bold group-hover:bg-blue-200 dark:group-hover:bg-blue-900/60 hover:!bg-blue-300 dark:hover:!bg-blue-800/70'
+                                : 'group-hover:bg-blue-50 dark:group-hover:bg-slate-800/70 group-hover:text-blue-900 dark:group-hover:text-slate-200 hover:!bg-blue-100 dark:hover:!bg-slate-700 hover:!text-blue-950 dark:hover:!text-white text-slate-500 dark:text-slate-400 font-bold'
                             }`}
                             aria-label={`Presensi ${siswa.nama}, Tanggal ${d}: ${statusLabel}`}
                             title={`Presensi ${siswa.nama}, Tanggal ${d}: ${statusLabel} (Klik atau tekan Enter/Spasi untuk ubah)`}

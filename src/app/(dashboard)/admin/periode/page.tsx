@@ -283,7 +283,7 @@ export default function PeriodeAdminPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <div className="p-2 bg-[#4682b4]/10 text-[#4682b4] dark:bg-[#4682b4]/20 rounded-xl">
+            <div className="p-2 bg-brand/10 text-brand dark:bg-brand/20 rounded-xl">
               <CalendarDays className="w-5 h-5" />
             </div>
             <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100">Tahun Ajaran & Semester</h1>
@@ -328,7 +328,7 @@ export default function PeriodeAdminPage() {
                     <button
                       type="button"
                       onClick={() => handleSetActiveTahun(tahun.id)}
-                      className="text-xs text-[#4682b4] hover:underline font-medium"
+                      className="text-xs text-brand hover:underline font-medium"
                     >
                       Set Sebagai Tahun Aktif
                     </button>
@@ -381,7 +381,7 @@ export default function PeriodeAdminPage() {
                         key={sem.id}
                         className={`p-4 rounded-xl border flex items-center justify-between transition ${
                           sem.is_active
-                            ? 'bg-[#4682b4]/10 border-[#4682b4]/30 ring-1 ring-[#4682b4]/20 dark:bg-[#4682b4]/20 dark:border-[#4682b4]/40'
+                            ? 'bg-brand/10 border-brand/30 ring-1 ring-brand/20 dark:bg-brand/20 dark:border-brand/40'
                             : 'bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700/60'
                         }`}
                       >
@@ -389,7 +389,7 @@ export default function PeriodeAdminPage() {
                           <div
                             className={`w-8 h-8 rounded-lg flex items-center justify-center font-bold text-xs ${
                               sem.is_active
-                                ? 'bg-[#4682b4] text-white'
+                                ? 'bg-[#36648b] dark:bg-[#6ba3ce] text-white dark:text-[#090d16]'
                                 : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
                             }`}
                           >
@@ -407,7 +407,7 @@ export default function PeriodeAdminPage() {
 
                         <div className="flex items-center gap-2">
                           {sem.is_active ? (
-                            <span className="flex items-center gap-1 text-xs font-semibold text-[#4682b4] bg-[#4682b4]/10 dark:bg-[#4682b4]/20 px-2.5 py-1 rounded-full">
+                            <span className="flex items-center gap-1 text-xs font-semibold text-brand bg-brand/10 dark:bg-brand/20 px-2.5 py-1 rounded-full">
                               <CheckCircle2 className="w-3.5 h-3.5" />
                               Aktif
                             </span>

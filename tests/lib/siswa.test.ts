@@ -71,7 +71,7 @@ describe('Siswa, NISN, & Jenis Kelamin Domain Logic', () => {
   });
 
   describe('Excel Template with NISN & L/P', () => {
-    it('should generate student import template with NISN, NIS, Nama Lengkap, and L/P headers', () => {
+    it('should generate student import template with NISN, NIS, Nama Lengkap, and L/P headers', async () => {
       const headers = ['NISN', 'NIS', 'Nama Lengkap', 'L/P'];
       const sampleRows = [
         ['0012345678', '1001', 'Ahmad Dani Pratama', 'L'],
@@ -79,7 +79,7 @@ describe('Siswa, NISN, & Jenis Kelamin Domain Logic', () => {
         ['0012345680', '1003', 'Citra Kirana Dewi', 'P'],
       ];
 
-      downloadExcelTemplate('Template_Impor_Siswa.xlsx', headers, sampleRows);
+      await downloadExcelTemplate('Template_Impor_Siswa.xlsx', headers, sampleRows);
 
       expect(appendChildSpy).toHaveBeenCalledTimes(1);
       const anchor = appendChildSpy.mock.calls[0][0] as HTMLAnchorElement;

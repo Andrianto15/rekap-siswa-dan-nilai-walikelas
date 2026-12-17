@@ -130,27 +130,27 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
   const renderIcon = () => {
     if (options.icon === 'trash' || (variant === 'danger' && !options.icon)) {
       return (
-        <div className="w-12 h-12 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center shadow-inner ring-8 ring-rose-50 shrink-0">
+        <div className="w-12 h-12 rounded-2xl bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center shadow-inner ring-8 ring-rose-50 dark:ring-rose-950/30 shrink-0">
           <Trash2 className="w-6 h-6" />
         </div>
       );
     }
     if (options.icon === 'warning' || variant === 'warning') {
       return (
-        <div className="w-12 h-12 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center shadow-inner ring-8 ring-amber-50 shrink-0">
+        <div className="w-12 h-12 rounded-2xl bg-amber-100 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center shadow-inner ring-8 ring-amber-50 dark:ring-amber-950/30 shrink-0">
           <AlertTriangle className="w-6 h-6" />
         </div>
       );
     }
     if (options.icon === 'alert') {
       return (
-        <div className="w-12 h-12 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center shadow-inner ring-8 ring-rose-50 shrink-0">
+        <div className="w-12 h-12 rounded-2xl bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center shadow-inner ring-8 ring-rose-50 dark:ring-rose-950/30 shrink-0">
           <AlertCircle className="w-6 h-6" />
         </div>
       );
     }
     return (
-      <div className="w-12 h-12 rounded-2xl bg-blue-100 text-blue-600 flex items-center justify-center shadow-inner ring-8 ring-blue-50 shrink-0">
+      <div className="w-12 h-12 rounded-2xl bg-blue-100 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center shadow-inner ring-8 ring-blue-50 dark:ring-blue-950/30 shrink-0">
         <Info className="w-6 h-6" />
       </div>
     );

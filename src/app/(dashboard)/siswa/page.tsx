@@ -439,14 +439,14 @@ export default function SiswaPage() {
   };
 
   // Download template Excel
-  const handleDownloadTemplate = () => {
+  const handleDownloadTemplate = async () => {
     const headers = ['NISN', 'NIS', 'Nama Lengkap', 'L/P'];
     const sampleRows = [
       ['0012345678', '1001', 'Ahmad Dani Pratama', 'L'],
       ['0012345679', '1002', 'Bunga Citra Lestari', 'P'],
       ['0012345680', '1003', 'Citra Kirana Dewi', 'P'],
     ];
-    downloadExcelTemplate('Template_Impor_Siswa.xlsx', headers, sampleRows);
+    await downloadExcelTemplate('Template_Impor_Siswa.xlsx', headers, sampleRows);
     toastInfo('Mengunduh Template', 'File template Excel berhasil diunduh.');
   };
 

@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
-import { Button } from '@/components/ui/Button';
+import { Button, getButtonClasses } from '@/components/ui/Button';
 import { Select } from '@/components/ui/Select';
 import { Badge } from '@/components/ui/Badge';
 import { Modal } from '@/components/ui/Modal';
@@ -359,7 +359,7 @@ export default function RekapKehadiranPage() {
   };
 
   // Export to Excel (T-036)
-  const handleExportExcel = () => {
+  const handleExportExcel = async () => {
     if (!rekapData.length) {
       toastError('Tidak Ada Data', 'Tidak ada data rekap untuk diekspor.');
       return;
@@ -394,7 +394,7 @@ export default function RekapKehadiranPage() {
         ? `Kehadiran ${currentMapelName}`
         : 'Kehadiran Keseluruhan';
 
-    exportToExcel(filename, sheetName, rows, headers);
+    await exportToExcel(filename, sheetName, rows, headers);
 
     toastSuccess('Ekspor Berhasil', 'File rekap kehadiran telah diunduh.');
   };
@@ -481,14 +481,12 @@ export default function RekapKehadiranPage() {
               Input Presensi
             </Button>
           ) : (
-            <Link href={inputHref}>
-              <Button
-                variant="primary"
-                size="sm"
-                leftIcon={<Plus className="w-4 h-4" />}
-              >
-                Input Presensi
-              </Button>
+            <Link
+              href={inputHref}
+              className={getButtonClasses({ variant: 'primary', size: 'sm' })}
+            >
+              <Plus className="w-4 h-4 shrink-0" />
+              <span>Input Presensi</span>
             </Link>
           )}
         </div>

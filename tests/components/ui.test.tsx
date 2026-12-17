@@ -47,7 +47,7 @@ describe('UI Components', () => {
       expect(screen.getByRole('button')).toHaveClass('bg-slate-100');
 
       rerender(<Button variant="primary">Simpan</Button>);
-      expect(screen.getByRole('button')).toHaveClass('bg-[#4682b4]');
+      expect(screen.getByRole('button')).toHaveClass('bg-[#36648b]');
       expect(screen.getByRole('button')).toHaveClass('min-h-[44px]');
       expect(screen.getByRole('button')).toHaveClass('rounded-lg');
     });

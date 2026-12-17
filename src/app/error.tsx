@@ -17,12 +17,12 @@ export default function GlobalError({
 
   return (
     <div className="min-h-[70vh] flex items-center justify-center p-6 text-center">
-      <div className="bg-white p-8 md:p-10 rounded-3xl border border-slate-200 shadow-xl shadow-slate-200/40 max-w-md w-full">
-        <div className="w-16 h-16 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto mb-4">
+      <div className="bg-white dark:bg-slate-900 p-8 md:p-10 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-xl shadow-slate-200/40 dark:shadow-none max-w-md w-full">
+        <div className="w-16 h-16 rounded-2xl bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto mb-4">
           <AlertTriangle className="w-8 h-8" />
         </div>
-        <h1 className="text-xl font-bold text-slate-900">Terjadi Kendala</h1>
-        <p className="text-xs text-slate-500 mt-1.5 leading-relaxed">
+        <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100">Terjadi Kendala</h1>
+        <p className="text-xs text-slate-600 dark:text-slate-400 mt-1.5 leading-relaxed">
           {error.message || 'Sistem mengalami kendala saat memuat data. Silakan coba kembali.'}
         </p>
 

@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
-import { Button } from '@/components/ui/Button';
+import { Button, getButtonClasses } from '@/components/ui/Button';
 import { Select } from '@/components/ui/Select';
 import { Badge } from '@/components/ui/Badge';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell, TableEmpty } from '@/components/ui/Table';
@@ -287,7 +287,7 @@ export default function RekapNilaiPage() {
   const currentMapelName = mapelList.find((m) => m.id === selectedMapelId)?.nama || 'Mapel';
 
   // Export single class to Excel (T-042)
-  const handleExportCurrentClassExcel = () => {
+  const handleExportCurrentClassExcel = async () => {
     setExportMenuOpen(false);
     if (!rankedData.length) {
       toastError('Tidak Ada Data', 'Tidak ada data nilai untuk diekspor.');
@@ -299,7 +299,7 @@ export default function RekapNilaiPage() {
     );
     const { headers, rows } = buildRekapNilaiSheetData(alphabeticalData, komponenList);
 
-    exportToExcel(
+    await exportToExcel(
       `Rekap_Nilai_${currentKelasName}_${currentMapelName}.xlsx`,
       currentKelasName,
       rows,
@@ -403,7 +403,7 @@ export default function RekapNilaiPage() {
         return;
       }
 
-      exportMultiSheetToExcel(
+      await exportMultiSheetToExcel(
         `Rekap_Nilai_Semua_Kelas_${currentMapelName}.xlsx`,
         sheets
       );
@@ -487,14 +487,12 @@ export default function RekapNilaiPage() {
             )}
           </div>
 
-          <Link href="/nilai/input">
-            <Button
-              variant="primary"
-              size="sm"
-              leftIcon={<Plus className="w-4 h-4" />}
-            >
-              Input & Atur Nilai
-            </Button>
+          <Link
+            href="/nilai/input"
+            className={getButtonClasses({ variant: 'primary', size: 'sm' })}
+          >
+            <Plus className="w-4 h-4 shrink-0" />
+            <span>Input &amp; Atur Nilai</span>
           </Link>
         </div>
       </div>
@@ -591,7 +589,7 @@ export default function RekapNilaiPage() {
             <button
               type="button"
               onClick={() => setSortMode('ranking')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+              className={`min-h-[44px] px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
                 sortMode === 'ranking'
                   ? 'bg-white dark:bg-slate-700 text-[#4682b4] dark:text-[#6ba3ce] shadow-xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
@@ -602,7 +600,7 @@ export default function RekapNilaiPage() {
             <button
               type="button"
               onClick={() => setSortMode('alphabetical')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+              className={`min-h-[44px] px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
                 sortMode === 'alphabetical'
                   ? 'bg-white dark:bg-slate-700 text-[#4682b4] dark:text-[#6ba3ce] shadow-xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'

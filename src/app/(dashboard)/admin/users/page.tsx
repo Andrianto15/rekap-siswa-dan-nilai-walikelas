@@ -139,7 +139,7 @@ export default function UsersAdminPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <div className="p-2 bg-[#4682b4]/10 text-[#4682b4] dark:bg-[#4682b4]/20 rounded-xl">
+            <div className="p-2 bg-brand/10 text-brand dark:bg-brand/20 rounded-xl">
               <UserCheck className="w-5 h-5" />
             </div>
             <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100">Manajemen Pengguna</h1>
@@ -192,7 +192,7 @@ export default function UsersAdminPage() {
                   <Badge variant={u.role === 'admin' ? 'info' : 'default'} size="sm">
                     {u.role === 'admin' ? (
                       <span className="flex items-center gap-1">
-                        <Shield className="w-3 h-3 text-[#4682b4]" />
+                        <Shield className="w-3 h-3 text-brand" />
                         Admin
                       </span>
                     ) : (

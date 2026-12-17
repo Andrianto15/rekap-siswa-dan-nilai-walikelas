@@ -175,7 +175,7 @@ export default function DashboardPage() {
   return (
     <div className="space-y-6">
       {/* Welcome Banner */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#36648b] via-[#4682b4] to-[#0ea5e9] p-6 md:p-8 text-white shadow-xl shadow-[#4682b4]/20">
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#36648b] via-[#4682b4] to-[#0369a1] p-6 md:p-8 text-white shadow-xl shadow-[#4682b4]/20">
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div>
             <div className="flex items-center gap-2 mb-2">
@@ -319,7 +319,7 @@ export default function DashboardPage() {
               <Badge variant="default" size="sm">Binaan</Badge>
             </div>
             <p className="text-2xl font-black text-slate-900 dark:text-slate-100">{loading ? '...' : studentCount}</p>
-            <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">Siswa terdaftar aktif</p>
+            <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">Siswa terdaftar aktif</p>
           </div>
 
           <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
@@ -328,7 +328,7 @@ export default function DashboardPage() {
               <Badge variant="sakit" size="sm">Bulan Ini</Badge>
             </div>
             <p className="text-2xl font-black text-amber-600 dark:text-amber-400">{loading ? '...' : monthlyAbsences.sakit}</p>
-            <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">Hari tidak hadir</p>
+            <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">Hari tidak hadir</p>
           </div>
 
           <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
@@ -337,7 +337,7 @@ export default function DashboardPage() {
               <Badge variant="izin" size="sm">Bulan Ini</Badge>
             </div>
             <p className="text-2xl font-black text-blue-600 dark:text-blue-400">{loading ? '...' : monthlyAbsences.izin}</p>
-            <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">Hari dengan keterangan</p>
+            <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">Hari dengan keterangan</p>
           </div>
 
           <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
@@ -346,7 +346,7 @@ export default function DashboardPage() {
               <Badge variant="alpa" size="sm">Bulan Ini</Badge>
             </div>
             <p className="text-2xl font-black text-rose-600 dark:text-rose-400">{loading ? '...' : monthlyAbsences.alpa}</p>
-            <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">Tanpa keterangan</p>
+            <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">Tanpa keterangan</p>
           </div>
 
           <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs col-span-2 sm:col-span-1">
@@ -355,7 +355,7 @@ export default function DashboardPage() {
               <Badge variant="dispen" size="sm">Bulan Ini</Badge>
             </div>
             <p className="text-2xl font-black text-teal-600 dark:text-teal-400">{loading ? '...' : monthlyAbsences.dispen}</p>
-            <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">Dispensasi resmi</p>
+            <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">Dispensasi resmi</p>
           </div>
         </div>
       </div>

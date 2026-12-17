@@ -144,7 +144,7 @@ export default function KelasAdminPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <div className="p-2 bg-[#4682b4]/10 dark:bg-[#4682b4]/20 text-[#4682b4] dark:text-[#6ba3ce] rounded-xl">
+            <div className="p-2 bg-brand/10 dark:bg-brand/20 text-brand rounded-xl">
               <School className="w-5 h-5" />
             </div>
             <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100">Kelola Kelas</h1>

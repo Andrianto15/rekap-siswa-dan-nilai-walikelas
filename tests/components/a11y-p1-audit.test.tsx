@@ -9,7 +9,8 @@ describe('Impeccable Audit P1 Fixes (Accessibility & Theming)', () => {
       render(<Button variant="primary">Simpan</Button>);
       const btn = screen.getByRole('button', { name: 'Simpan' });
       expect(btn.className).toContain('dark:bg-[#6ba3ce]');
-      expect(btn.className).toContain('dark:hover:bg-[#4682b4]');
+      expect(btn.className).toContain('dark:text-[#090d16]');
+      expect(btn.className).toContain('dark:hover:bg-[#85b6db]');
     });
 
     it('should include dark mode classes for secondary variant', () => {

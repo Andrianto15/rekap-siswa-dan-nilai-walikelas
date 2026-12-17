@@ -598,19 +598,20 @@ export default function InputNilaiPage() {
         <div className="flex items-center gap-3">
           <Link
             href="/nilai"
-            className="p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 transition"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition"
             title="Kembali ke Rekap Nilai"
+            aria-label="Kembali ke Rekap Nilai"
           >
             <ArrowLeft className="w-5 h-5" />
           </Link>
           <div>
             <div className="flex items-center gap-2">
-              <div className="p-2 bg-blue-50 text-blue-600 rounded-xl">
+              <div className="p-2 bg-brand/10 dark:bg-brand/20 text-brand rounded-xl">
                 <GraduationCap className="w-5 h-5" />
               </div>
-              <h1 className="text-xl font-bold text-slate-900">Input Nilai Siswa</h1>
+              <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100">Input Nilai Siswa</h1>
             </div>
-            <p className="text-xs text-slate-500 mt-1">
+            <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
               Input nilai per komponen (0-100), kalkulasi rata-rata otomatis, dan sesuaikan nilai akhir.
             </p>
           </div>
@@ -702,12 +703,12 @@ export default function InputNilaiPage() {
       </div>
 
       {/* Grading Matrix Table */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-        <div className="p-4 bg-slate-50/80 border-b border-slate-200 flex items-center justify-between">
-          <span className="text-xs font-bold uppercase tracking-wider text-slate-700">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
+        <div className="p-4 bg-slate-50/80 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+          <span className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">
             Tabel Nilai Siswa ({siswaList.length})
           </span>
-          <span className="text-[11px] text-slate-500">
+          <span className="text-[11px] text-slate-600 dark:text-slate-400">
             {komponenList.length === 0
               ? 'Belum ada komponen nilai. Klik "Atur Komponen" di atas.'
               : `${komponenList.length} komponen penilaian aktif`}
@@ -716,7 +717,7 @@ export default function InputNilaiPage() {
 
         <div className="overflow-x-auto">
           <table className="w-full text-xs text-left border-collapse">
-            <thead className="bg-slate-100/90 text-slate-700 font-semibold border-b">
+            <thead className="bg-slate-100/90 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 font-semibold border-b border-slate-200 dark:border-slate-700">
               <tr>
                 <th className="p-3 w-12 text-center">No</th>
                 <th className="p-3 w-32">NISN</th>
@@ -724,26 +725,26 @@ export default function InputNilaiPage() {
                 <th className="p-3 min-w-[160px]">Nama Siswa</th>
                 {komponenList.map((comp) => (
                   <th key={comp.id} className="p-3 text-center min-w-[100px]">
-                    <div className="font-bold text-slate-800">{comp.nama}</div>
-                    <div className="text-[10px] text-slate-400 font-normal">Urutan #{comp.urutan}</div>
+                    <div className="font-bold text-slate-800 dark:text-slate-100">{comp.nama}</div>
+                    <div className="text-[10px] text-slate-500 dark:text-slate-400 font-normal">Urutan #{comp.urutan}</div>
                   </th>
                 ))}
-                <th className="p-3 text-center w-28 bg-slate-200/50">Rata-Rata</th>
-                <th className="p-3 text-center w-36 bg-blue-50/60 text-blue-900">
+                <th className="p-3 text-center w-28 bg-slate-200/50 dark:bg-slate-800">Rata-Rata</th>
+                <th className="p-3 text-center w-36 bg-blue-50/60 dark:bg-blue-950/40 text-blue-900 dark:text-blue-200">
                   Nilai Akhir (Raport)
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {loading ? (
                 <tr>
-                  <td colSpan={komponenList.length + 6} className="py-12 text-center text-slate-400">
+                  <td colSpan={komponenList.length + 6} className="py-12 text-center text-slate-500 dark:text-slate-400">
                     Memuat matriks nilai...
                   </td>
                 </tr>
               ) : siswaList.length === 0 ? (
                 <tr>
-                  <td colSpan={komponenList.length + 6} className="py-12 text-center text-slate-400">
+                  <td colSpan={komponenList.length + 6} className="py-12 text-center text-slate-500 dark:text-slate-400">
                     Belum ada siswa di kelas ini.
                   </td>
                 </tr>
@@ -754,11 +755,11 @@ export default function InputNilaiPage() {
                   const finalVal = finalScoresMap[siswa.id] ?? '';
 
                   return (
-                    <tr key={siswa.id} className="hover:bg-slate-50/50 transition">
-                      <td className="p-3 text-center font-semibold text-slate-400">{idx + 1}</td>
-                      <td className="p-3 font-mono font-medium text-slate-500 text-xs">{siswa.nisn || '-'}</td>
-                      <td className="p-3 font-mono font-medium text-slate-700 text-xs">{siswa.nis}</td>
-                      <td className="p-3 font-bold text-slate-900">{siswa.nama}</td>
+                    <tr key={siswa.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/50 transition">
+                      <td className="p-3 text-center font-semibold text-slate-500 dark:text-slate-400">{idx + 1}</td>
+                      <td className="p-3 font-mono font-medium text-slate-600 dark:text-slate-400 text-xs">{siswa.nisn || '-'}</td>
+                      <td className="p-3 font-mono font-medium text-slate-700 dark:text-slate-300 text-xs">{siswa.nis}</td>
+                      <td className="p-3 font-bold text-slate-900 dark:text-slate-100">{siswa.nama}</td>
 
                       {/* Component score inputs */}
                       {komponenList.map((comp) => {
@@ -774,19 +775,19 @@ export default function InputNilaiPage() {
                               aria-label={`Nilai ${comp.nama} untuk ${siswa.nama}`}
                               value={val}
                               onChange={(e) => handleScoreChange(siswa.id, comp.id, e.target.value)}
-                              className="w-20 mx-auto text-center font-semibold text-slate-900 bg-slate-50 border border-slate-300 rounded-xl px-2 py-1.5 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+                              className="w-20 min-h-[44px] mx-auto text-center font-semibold text-slate-900 dark:text-slate-100 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-2 py-2 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-[#4682b4]/30 focus:border-[#4682b4] dark:focus:border-[#6ba3ce]"
                             />
                           </td>
                         );
                       })}
 
                       {/* Calculated Average */}
-                      <td className="p-3 text-center bg-slate-50/60 font-bold text-slate-800">
+                      <td className="p-3 text-center bg-slate-50/60 dark:bg-slate-800/40 font-bold text-slate-800 dark:text-slate-200">
                         {avg > 0 ? formatNumber(avg, 1) : '-'}
                       </td>
 
                       {/* Editable Final Score */}
-                      <td className="p-2 text-center bg-blue-50/30">
+                      <td className="p-2 text-center bg-blue-50/30 dark:bg-blue-950/20">
                         <input
                           type="number"
                           min="0"
@@ -796,7 +797,7 @@ export default function InputNilaiPage() {
                           aria-label={`Nilai akhir untuk ${siswa.nama}`}
                           value={finalVal}
                           onChange={(e) => handleFinalScoreChange(siswa.id, e.target.value)}
-                          className="w-24 mx-auto text-center font-bold text-blue-900 bg-white border border-blue-300 rounded-xl px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 shadow-xs"
+                          className="w-24 min-h-[44px] mx-auto text-center font-bold text-blue-900 dark:text-blue-200 bg-white dark:bg-slate-800 border border-blue-300 dark:border-blue-700 rounded-xl px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-[#4682b4]/30 focus:border-[#4682b4] dark:focus:border-[#6ba3ce] shadow-xs"
                         />
                       </td>
                     </tr>
@@ -818,8 +819,8 @@ export default function InputNilaiPage() {
       >
         <div className="space-y-5">
           {/* Form add / edit component */}
-          <form onSubmit={handleSaveComponent} className="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-3">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700">
+          <form onSubmit={handleSaveComponent} className="p-4 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-3">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">
               {editingComp ? 'Edit Komponen' : 'Tambah Komponen Baru'}
             </h4>
 
@@ -881,22 +882,22 @@ export default function InputNilaiPage() {
 
           {/* List of existing components */}
           <div>
-            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-2">
               Daftar Komponen Saat Ini ({komponenList.length}/5)
             </h4>
             {komponenList.length === 0 ? (
-              <div className="p-6 text-center border border-dashed border-slate-200 rounded-xl text-slate-400 text-xs">
+              <div className="p-6 text-center border border-dashed border-slate-200 dark:border-slate-700 rounded-xl text-slate-500 dark:text-slate-400 text-xs">
                 Belum ada komponen nilai yang dibuat.
               </div>
             ) : (
-              <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden">
+              <div className="divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
                 {komponenList.map((comp) => (
-                  <div key={comp.id} className="p-3 flex items-center justify-between bg-white hover:bg-slate-50">
+                  <div key={comp.id} className="p-3 flex items-center justify-between bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800/60">
                     <div className="flex items-center gap-2.5">
-                      <span className="w-6 h-6 rounded-lg bg-blue-50 text-blue-600 font-bold text-xs flex items-center justify-center">
+                      <span className="w-6 h-6 rounded-lg bg-brand/10 dark:bg-brand/20 text-brand font-bold text-xs flex items-center justify-center">
                         {comp.urutan}
                       </span>
-                      <span className="font-semibold text-slate-800 text-sm">{comp.nama}</span>
+                      <span className="font-semibold text-slate-800 dark:text-slate-100 text-sm">{comp.nama}</span>
                     </div>
 
                     <div className="flex items-center gap-1">

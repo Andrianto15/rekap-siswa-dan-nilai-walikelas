@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
@@ -32,6 +32,66 @@ export function BottomNav() {
   const { signOut, profile } = useAuth();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const { isDark, toggleTheme } = useTheme();
+  const drawerRef = useRef<HTMLDivElement>(null);
+  const triggerBtnRef = useRef<HTMLButtonElement>(null);
+  const wasOpenRef = useRef(false);
+
+  useEffect(() => {
+    if (!isMenuOpen) {
+      document.body.style.overflow = 'unset';
+      if (wasOpenRef.current) {
+        wasOpenRef.current = false;
+        triggerBtnRef.current?.focus();
+      }
+      return;
+    }
+
+    wasOpenRef.current = true;
+    document.body.style.overflow = 'hidden';
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setIsMenuOpen(false);
+        return;
+      }
+
+      if (e.key === 'Tab' && drawerRef.current) {
+        const focusable = drawerRef.current.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        );
+        if (focusable.length > 0) {
+          const first = focusable[0];
+          const last = focusable[focusable.length - 1];
+          if (e.shiftKey) {
+            if (document.activeElement === first || document.activeElement === drawerRef.current) {
+              last.focus();
+              e.preventDefault();
+            }
+          } else if (document.activeElement === last) {
+            first.focus();
+            e.preventDefault();
+          }
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    const timer = setTimeout(() => {
+      const focusable = drawerRef.current?.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      );
+      if (focusable && focusable.length > 0) {
+        focusable[0].focus();
+      }
+    }, 50);
+
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = 'unset';
+    };
+  }, [isMenuOpen]);
 
   const mainItems = [
     { name: 'Home', href: '/dashboard', icon: LayoutDashboard },
@@ -57,8 +117,15 @@ export function BottomNav() {
           <div
             className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity"
             onClick={() => setIsMenuOpen(false)}
+            aria-hidden="true"
           />
-          <div className="relative bg-white dark:bg-slate-900 rounded-t-2xl border-t border-slate-200 dark:border-slate-800 p-6 z-10 max-h-[80vh] overflow-y-auto animate-in slide-in-from-bottom duration-200 safe-bottom">
+          <div
+            ref={drawerRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Menu lainnya"
+            className="relative bg-white dark:bg-slate-900 rounded-t-2xl border-t border-slate-200 dark:border-slate-800 p-6 z-10 max-h-[80vh] overflow-y-auto animate-in slide-in-from-bottom duration-200 safe-bottom"
+          >
             <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800 mb-4">
               <div>
                 <h3 className="font-bold text-slate-900 dark:text-slate-100">{profile?.full_name || 'Pengguna'}</h3>
@@ -107,7 +174,7 @@ export function BottomNav() {
               <button
                 type="button"
                 onClick={toggleTheme}
-                className="px-3 py-1.5 min-h-[36px] rounded-lg text-xs font-semibold bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-slate-700 dark:text-slate-200 shadow-xs cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-600 transition"
+                className="px-3 py-1.5 min-h-[44px] rounded-lg text-xs font-semibold bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-slate-700 dark:text-slate-200 shadow-xs cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-600 transition"
               >
                 {isDark ? 'Mode Gelap' : 'Mode Terang'}
               </button>
@@ -148,10 +215,13 @@ export function BottomNav() {
           })}
 
           <button
+            ref={triggerBtnRef}
             type="button"
             onClick={() => setIsMenuOpen(true)}
             className="flex flex-col items-center justify-center min-h-[44px] py-1 px-3 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 cursor-pointer"
             aria-label="Menu lainnya"
+            aria-haspopup="dialog"
+            aria-expanded={isMenuOpen}
           >
             <Menu className="w-5 h-5 mb-0.5" />
             <span className="text-[10px]">Lainnya</span>

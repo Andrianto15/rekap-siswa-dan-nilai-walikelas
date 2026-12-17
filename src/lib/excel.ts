@@ -1,9 +1,13 @@
-import * as XLSX from 'xlsx';
+import type * as XLSXTypes from 'xlsx';
+
+async function loadXlsx() {
+  return import('xlsx');
+}
 
 /**
  * Trigger browser download for a workbook buffer
  */
-function downloadWorkbook(workbook: XLSX.WorkBook, filename: string) {
+function downloadWorkbook(XLSX: typeof XLSXTypes, workbook: XLSXTypes.WorkBook, filename: string) {
   const excelBuffer = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' });
   const blob = new Blob([excelBuffer], {
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;charset=UTF-8',
@@ -21,11 +25,12 @@ function downloadWorkbook(workbook: XLSX.WorkBook, filename: string) {
 /**
  * Generate and download an Excel template file with headers and optional sample data
  */
-export function downloadExcelTemplate(
+export async function downloadExcelTemplate(
   filename: string,
   headers: string[],
   sampleRows: (string | number)[][] = []
-) {
+): Promise<void> {
+  const XLSX = await loadXlsx();
   const wsData = [headers, ...sampleRows];
   const worksheet = XLSX.utils.aoa_to_sheet(wsData);
 
@@ -35,7 +40,7 @@ export function downloadExcelTemplate(
   const workbook = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(workbook, worksheet, 'Template');
 
-  downloadWorkbook(workbook, filename);
+  downloadWorkbook(XLSX, workbook, filename);
 }
 
 export type ExcelSheetData =
@@ -78,7 +83,7 @@ export function sanitizeSheetName(rawName: string, existingNames?: Set<string>):
   return candidate;
 }
 
-function buildWorksheet(data: ExcelSheetData, headers?: string[]): XLSX.WorkSheet {
+function buildWorksheet(XLSX: typeof XLSXTypes, data: ExcelSheetData, headers?: string[]): XLSXTypes.WorkSheet {
   if (Array.isArray(data) && data.length > 0 && Array.isArray(data[0])) {
     const aoaData = headers ? [headers, ...(data as (string | number | null | undefined)[][])] : data;
     return XLSX.utils.aoa_to_sheet(aoaData as (string | number)[][]);
@@ -92,37 +97,39 @@ function buildWorksheet(data: ExcelSheetData, headers?: string[]): XLSX.WorkShee
 /**
  * Export structured JSON data or Array of Arrays to an Excel spreadsheet
  */
-export function exportToExcel(
+export async function exportToExcel(
   filename: string,
   sheetName: string,
   data: ExcelSheetData,
   headers?: string[]
-) {
-  const worksheet = buildWorksheet(data, headers);
+): Promise<void> {
+  const XLSX = await loadXlsx();
+  const worksheet = buildWorksheet(XLSX, data, headers);
   const workbook = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(workbook, worksheet, sanitizeSheetName(sheetName || 'Data'));
 
-  downloadWorkbook(workbook, filename);
+  downloadWorkbook(XLSX, workbook, filename);
 }
 
 /**
  * Export multiple sheets into a single Excel workbook
  */
-export function exportMultiSheetToExcel(filename: string, sheets: ExcelSheetInput[]) {
+export async function exportMultiSheetToExcel(filename: string, sheets: ExcelSheetInput[]): Promise<void> {
   if (!sheets.length) {
     throw new Error('Minimal satu sheet diperlukan untuk ekspor Excel');
   }
 
+  const XLSX = await loadXlsx();
   const workbook = XLSX.utils.book_new();
   const usedNames = new Set<string>();
 
   sheets.forEach(({ sheetName, data, headers }) => {
-    const worksheet = buildWorksheet(data, headers);
+    const worksheet = buildWorksheet(XLSX, data, headers);
     const safeName = sanitizeSheetName(sheetName, usedNames);
     XLSX.utils.book_append_sheet(workbook, worksheet, safeName);
   });
 
-  downloadWorkbook(workbook, filename);
+  downloadWorkbook(XLSX, workbook, filename);
 }
 
 export const MAX_EXCEL_FILE_SIZE = 2 * 1024 * 1024; // 2MB
@@ -139,6 +146,8 @@ export async function parseExcelFile<T = Record<string, unknown>>(file: File): P
   if (!lowerName.endsWith('.xlsx') && !lowerName.endsWith('.xls')) {
     throw new Error('Format file tidak didukung. Harap unggah file .xlsx atau .xls');
   }
+
+  const XLSX = await loadXlsx();
 
   return new Promise((resolve, reject) => {
     const reader = new FileReader();

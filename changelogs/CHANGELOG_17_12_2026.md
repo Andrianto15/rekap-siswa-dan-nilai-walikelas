@@ -45,3 +45,19 @@
   - Menambahkan unit test di `tests/lib/siswa.test.ts` (47 test suites, 308 tests passed) dan typecheck TypeScript (`tsc --noEmit`) tanpa error.
 - **PRD**:
   - Memperbarui `doc/PRD.md` pada bagian Menu Siswa dan cakupan unit test `tests/lib/siswa.test.ts`.
+
+## Versi 0.3.44
+### Remediasi Audit P1 (`/impeccable audit`)
+- **Design System & Semantic Tokens (`DESIGN.md`, `src/app/globals.css`)**:
+  - Memperbarui `DESIGN.md` agar akurat mendokumentasikan sistem desain *Rekap Siswa & Nilai Wali Kelas*.
+  - Menambahkan blok `@theme inline`, aturan global `:focus-visible`, serta styling scrollbar mode gelap pada `src/app/globals.css`.
+- **Kontras WCAG AA/AAA & Semantik `<Link>` (`src/components/ui/Button.tsx`, `src/app/(dashboard)/nilai/page.tsx`, `kehadiran/page.tsx`, `admin/data/page.tsx`, `not-found.tsx`)**:
+  - Memperbarui varian `primary` ke `#36648b` (terang) dan `#6ba3ce` teks `#090d16` (gelap), serta mengekspor `getButtonClasses` untuk menghilangkan seluruh `<Link><Button>` bersarang.
+- **Dark Mode & Konsistensi Warna (`nilai/input`, `kehadiran/input`, `admin/data`, `admin/*`, `dashboard`, `ConfirmDialog`, `error.tsx`, `not-found.tsx`, `loading.tsx`)**:
+  - Melengkapi kelas `dark:` di seluruh halaman kerja utama dan rute sistem, menyelaraskan warna sel Dispen (`D`) ke `teal`, dan memigrasikan warna brand di halaman admin ke token `brand`.
+- **Aksesibilitas Keyboard & Touch Target 44px (`kehadiran/input`, `BottomNav.tsx`, `nilai/input`, `nilai/page.tsx`)**:
+  - Menambahkan roving `tabIndex` + navigasi panah/Home/End pada matriks presensi bulanan, mengeraskan drawer `BottomNav` (`role="dialog"`, `aria-modal="true"`, trap fokus, `Escape`, pemulihan fokus), dan memperbesar target sentuh ke `min-h-[44px]`.
+- **Performa Bundle Excel (`src/lib/excel.ts` & pemanggil)**:
+  - Mengubah `xlsx` menjadi dynamic `import('xlsx')` secara asinkron.
+- **Testing & QA**:
+  - Menambahkan `tests/components/impeccable-audit-p1.test.tsx` dan memperbarui unit test terkait.

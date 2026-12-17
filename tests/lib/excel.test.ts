@@ -22,12 +22,12 @@ describe('excel.ts', () => {
   });
 
   describe('downloadExcelTemplate', () => {
-    it('should generate an Excel template and trigger download with proper filename', () => {
+    it('should generate an Excel template and trigger download with proper filename', async () => {
       const filename = 'Template_Siswa';
       const headers = ['NISN', 'Nama Siswa', 'Jenis Kelamin'];
       const sampleRows = [['1234567890', 'Budi Santoso', 'L']];
 
-      downloadExcelTemplate(filename, headers, sampleRows);
+      await downloadExcelTemplate(filename, headers, sampleRows);
 
       expect(appendChildSpy).toHaveBeenCalledTimes(1);
       const anchor = appendChildSpy.mock.calls[0][0] as HTMLAnchorElement;
@@ -36,35 +36,35 @@ describe('excel.ts', () => {
       expect(removeChildSpy).toHaveBeenCalledTimes(1);
     });
 
-    it('should preserve .xlsx extension if filename already contains it', () => {
-      downloadExcelTemplate('Template.xlsx', ['Header1'], []);
+    it('should preserve .xlsx extension if filename already contains it', async () => {
+      await downloadExcelTemplate('Template.xlsx', ['Header1'], []);
       const anchor = appendChildSpy.mock.calls[0][0] as HTMLAnchorElement;
       expect(anchor.download).toBe('Template.xlsx');
     });
   });
 
   describe('exportToExcel', () => {
-    it('should export array of JSON objects to Excel', () => {
+    it('should export array of JSON objects to Excel', async () => {
       const data = [
         { nisn: '123', nama: 'Budi', nilai: 90 },
         { nisn: '124', nama: 'Siti', nilai: 95 },
       ];
 
-      exportToExcel('Rekap_Nilai', 'Nilai', data);
+      await exportToExcel('Rekap_Nilai', 'Nilai', data);
 
       expect(appendChildSpy).toHaveBeenCalledTimes(1);
       const anchor = appendChildSpy.mock.calls[0][0] as HTMLAnchorElement;
       expect(anchor.download).toBe('Rekap_Nilai.xlsx');
     });
 
-    it('should export array of arrays (AOA) with headers to Excel', () => {
+    it('should export array of arrays (AOA) with headers to Excel', async () => {
       const data = [
         ['123', 'Budi', 90],
         ['124', 'Siti', 95],
       ];
       const headers = ['NISN', 'Nama', 'Nilai'];
 
-      exportToExcel('Rekap_AOA.xlsx', '', data, headers);
+      await exportToExcel('Rekap_AOA.xlsx', '', data, headers);
 
       const anchor = appendChildSpy.mock.calls[0][0] as HTMLAnchorElement;
       expect(anchor.download).toBe('Rekap_AOA.xlsx');
@@ -160,10 +160,10 @@ describe('excel.ts', () => {
   });
 
   describe('exportMultiSheetToExcel', () => {
-    it('should create one workbook with multiple sheets and trigger single download', () => {
+    it('should create one workbook with multiple sheets and trigger single download', async () => {
       const appendSheetSpy = jest.spyOn(XLSX.utils, 'book_append_sheet');
 
-      exportMultiSheetToExcel('Rekap_Semua_Kelas.xlsx', [
+      await exportMultiSheetToExcel('Rekap_Semua_Kelas.xlsx', [
         {
           sheetName: 'X IPA 1',
           headers: ['NIS', 'Nama'],
@@ -184,8 +184,8 @@ describe('excel.ts', () => {
       expect(anchor.download).toBe('Rekap_Semua_Kelas.xlsx');
     });
 
-    it('should throw when sheets array is empty', () => {
-      expect(() => exportMultiSheetToExcel('Empty.xlsx', [])).toThrow(
+    it('should throw when sheets array is empty', async () => {
+      await expect(exportMultiSheetToExcel('Empty.xlsx', [])).rejects.toThrow(
         'Minimal satu sheet diperlukan untuk ekspor Excel'
       );
     });

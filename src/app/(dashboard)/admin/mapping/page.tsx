@@ -290,7 +290,7 @@ export default function MappingAdminPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <div className="p-2 bg-[#4682b4]/10 text-[#4682b4] dark:bg-[#4682b4]/20 rounded-xl">
+            <div className="p-2 bg-brand/10 text-brand dark:bg-brand/20 rounded-xl">
               <GitFork className="w-5 h-5" />
             </div>
             <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100">Mapping Guru</h1>
@@ -321,7 +321,7 @@ export default function MappingAdminPage() {
           onClick={() => setActiveTab('wali')}
           className={`flex items-center gap-2 px-5 py-3 text-sm font-semibold border-b-2 transition cursor-pointer ${
             activeTab === 'wali'
-              ? 'border-[#4682b4] text-[#4682b4]'
+              ? 'border-brand text-brand'
               : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
           }`}
         >
@@ -334,7 +334,7 @@ export default function MappingAdminPage() {
           onClick={() => setActiveTab('mapel')}
           className={`flex items-center gap-2 px-5 py-3 text-sm font-semibold border-b-2 transition cursor-pointer ${
             activeTab === 'mapel'
-              ? 'border-[#4682b4] text-[#4682b4]'
+              ? 'border-brand text-brand'
               : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
           }`}
         >
@@ -455,14 +455,14 @@ export default function MappingAdminPage() {
                     <TableCell className="font-semibold text-slate-500 dark:text-slate-400">{index + 1}</TableCell>
                     <TableCell>
                       <div className="flex items-center gap-2.5">
-                        <div className="w-8 h-8 rounded-full bg-[#4682b4]/10 text-[#4682b4] dark:bg-[#4682b4]/20 font-bold text-xs flex items-center justify-center">
+                        <div className="w-8 h-8 rounded-full bg-brand/10 text-brand dark:bg-brand/20 font-bold text-xs flex items-center justify-center">
                           <User className="w-4 h-4" />
                         </div>
                         <span className="font-semibold text-slate-900 dark:text-slate-100">{item.guru?.full_name || 'Guru'}</span>
                       </div>
                     </TableCell>
                     <TableCell>
-                      <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-[#4682b4]/10 text-[#4682b4] dark:bg-[#4682b4]/20 dark:text-[#4682b4] font-bold text-xs border border-[#4682b4]/20 dark:border-[#4682b4]/30">
+                      <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-brand/10 text-brand dark:bg-brand/20 font-bold text-xs border border-brand/20 dark:border-brand/30">
                         {item.mapel?.nama}
                       </span>
                     </TableCell>

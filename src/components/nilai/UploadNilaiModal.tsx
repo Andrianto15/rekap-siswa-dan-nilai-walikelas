@@ -338,14 +338,14 @@ export function UploadNilaiModal({
     resetFileState();
   };
 
-  const handleDownloadTemplate = () => {
+  const handleDownloadTemplate = async () => {
     const targetName =
       scopeMode === 'grade'
         ? selectedGradeGroup?.label || 'Per Tingkat'
         : selectedScopeKelas?.nama || '';
     const filename = buildNilaiTemplateFilename(targetName, mapelNama);
     const rows = buildNilaiTemplateRows(scopeSiswaList, selectedScopeKelas?.nama || '');
-    downloadExcelTemplate(filename, NILAI_TEMPLATE_HEADERS, rows);
+    await downloadExcelTemplate(filename, NILAI_TEMPLATE_HEADERS, rows);
     toastInfo('Template Diunduh', 'Isi hanya kolom nilai yang ingin diperbarui.');
   };
 
