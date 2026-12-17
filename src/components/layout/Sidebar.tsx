@@ -63,18 +63,19 @@ export function Sidebar({ isCollapsed = false, onToggle }: SidebarProps) {
         href={item.href}
         title={isCollapsed ? item.name : undefined}
         aria-label={item.name}
+        aria-current={isActive ? 'page' : undefined}
         className={cn(
           'flex items-center py-2.5 rounded-lg text-sm font-medium transition-colors min-h-[44px]',
           isCollapsed ? 'justify-center px-2' : 'gap-3 px-3.5',
           isActive
-            ? 'bg-[#4682b4]/10 dark:bg-[#4682b4]/20 text-[#4682b4] dark:text-[#6ba3ce] font-semibold'
+            ? 'bg-brand/10 dark:bg-brand/20 text-brand font-semibold'
             : 'text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100'
         )}
       >
         <Icon
           className={cn(
             'w-5 h-5 shrink-0',
-            isActive ? 'text-[#4682b4] dark:text-[#6ba3ce]' : 'text-slate-400 dark:text-slate-500'
+            isActive ? 'text-brand' : 'text-slate-400 dark:text-slate-500'
           )}
         />
         {!isCollapsed && <span className="truncate">{item.name}</span>}
@@ -102,9 +103,9 @@ export function Sidebar({ isCollapsed = false, onToggle }: SidebarProps) {
               R
             </div>
             <div className="min-w-0">
-              <h1 className="text-sm font-bold text-slate-900 dark:text-slate-100 leading-tight truncate">
+              <p className="text-sm font-bold text-slate-900 dark:text-slate-100 leading-tight truncate">
                 Rekap Siswa
-              </h1>
+              </p>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium truncate">
                 Wali Kelas & Guru
               </p>
@@ -119,7 +120,7 @@ export function Sidebar({ isCollapsed = false, onToggle }: SidebarProps) {
             aria-label={isCollapsed ? 'Perluas menu samping' : 'Ciutkan menu samping'}
             aria-expanded={!isCollapsed}
             title={isCollapsed ? 'Perluas menu' : 'Ciutkan menu'}
-            className="flex items-center justify-center min-h-[44px] min-w-[44px] rounded-lg text-slate-500 dark:text-slate-400 hover:text-[#4682b4] dark:hover:text-[#6ba3ce] hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
+            className="flex items-center justify-center min-h-[44px] min-w-[44px] rounded-lg text-slate-500 dark:text-slate-400 hover:text-brand hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
           >
             {isCollapsed ? (
               <PanelLeftOpen className="w-5 h-5" />
@@ -149,8 +150,8 @@ export function Sidebar({ isCollapsed = false, onToggle }: SidebarProps) {
               <div className="border-t border-slate-100 dark:border-slate-800 my-2" />
             ) : (
               <div className="flex items-center gap-1.5 px-3 mb-2">
-                <ShieldCheck className="w-3.5 h-3.5 text-[#4682b4] dark:text-[#6ba3ce]" />
-                <p className="text-[10px] font-bold uppercase tracking-wider text-[#4682b4] dark:text-[#6ba3ce]">
+                <ShieldCheck className="w-3.5 h-3.5 text-brand" />
+                <p className="text-[10px] font-bold uppercase tracking-wider text-brand">
                   Administrator
                 </p>
               </div>

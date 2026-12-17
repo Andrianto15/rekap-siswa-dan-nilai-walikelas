@@ -566,7 +566,7 @@ export function UploadNilaiModal({
                 <div className="flex flex-wrap items-center gap-1.5 mt-0.5 text-sm font-bold text-slate-900 dark:text-slate-100">
                   <span>{scopeLabel}</span>
                   <span className="text-slate-400 dark:text-slate-500">/</span>
-                  <span className="text-[#4682b4] dark:text-[#6ba3ce]">
+                  <span className="text-brand">
                     {mapelNama || 'Mapel belum dipilih'}
                   </span>
                   <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-200">
@@ -601,7 +601,7 @@ export function UploadNilaiModal({
                 onClick={() => handleScopeModeChange('single')}
                 className={`min-h-[44px] px-3 rounded-xl text-xs font-semibold border transition cursor-pointer ${
                   scopeMode === 'single'
-                    ? 'bg-[#4682b4] text-white border-[#4682b4]'
+                    ? 'bg-brand text-white border-brand'
                     : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
                 }`}
               >
@@ -613,7 +613,7 @@ export function UploadNilaiModal({
                 onClick={() => handleScopeModeChange('grade')}
                 className={`min-h-[44px] px-3 rounded-xl text-xs font-semibold border transition cursor-pointer ${
                   scopeMode === 'grade'
-                    ? 'bg-[#4682b4] text-white border-[#4682b4]'
+                    ? 'bg-brand text-white border-brand'
                     : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
                 }`}
               >
@@ -736,7 +736,7 @@ export function UploadNilaiModal({
               )}
             </div>
 
-            <div className="border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-[#4682b4] dark:hover:border-[#6ba3ce] rounded-xl p-5 text-center bg-slate-50/70 dark:bg-slate-800/30 transition relative">
+            <div className="border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-brand rounded-xl p-5 text-center bg-slate-50/70 dark:bg-slate-800/30 transition relative">
               <input
                 ref={fileInputRef}
                 id="upload-nilai-excel-input"
@@ -837,7 +837,7 @@ export function UploadNilaiModal({
                   onClick={() => setPreviewFilter('all')}
                   className={`min-h-[44px] px-3 rounded-lg text-xs font-semibold border transition cursor-pointer ${
                     previewFilter === 'all'
-                      ? 'bg-[#4682b4] text-white border-[#4682b4]'
+                      ? 'bg-brand text-white border-brand'
                       : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
                   }`}
                 >
@@ -848,7 +848,7 @@ export function UploadNilaiModal({
                   onClick={() => setPreviewFilter('valid')}
                   className={`min-h-[44px] px-3 rounded-lg text-xs font-semibold border transition cursor-pointer ${
                     previewFilter === 'valid'
-                      ? 'bg-[#4682b4] text-white border-[#4682b4]'
+                      ? 'bg-brand text-white border-brand'
                       : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
                   }`}
                 >

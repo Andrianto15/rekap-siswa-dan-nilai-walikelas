@@ -365,7 +365,7 @@ describe('UI Components', () => {
       expect(headerContent).not.toContain('Sparkles');
       expect(headerContent).not.toContain('animate-pulse');
       expect(headerContent).toContain('CalendarDays');
-      expect(headerContent).toContain('#4682b4');
+      expect(headerContent).toContain('text-brand');
     });
   });
 });

@@ -78,7 +78,9 @@ describe('A11y & Theming P1 Fixes', () => {
       );
       const dialog = screen.getByRole('dialog', { name: /ubah siswa/i });
       expect(dialog).toBeInTheDocument();
-      expect(dialog).toHaveAttribute('aria-describedby', 'modal-desc');
+      const descId = dialog.getAttribute('aria-describedby');
+      expect(descId).toBeTruthy();
+      expect(document.getElementById(descId!)).toHaveTextContent('Keterangan siswa');
       expect(dialog.className).toContain('dark:bg-slate-900');
     });
   });

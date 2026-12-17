@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
@@ -25,6 +25,7 @@ import { cn } from '@/lib/utils';
 import { useRole } from '@/hooks/useRole';
 import { useAuth } from '@/hooks/useAuth';
 import { useTheme } from '@/lib/theme';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
 
 export function BottomNav() {
   const pathname = usePathname();
@@ -34,64 +35,13 @@ export function BottomNav() {
   const { isDark, toggleTheme } = useTheme();
   const drawerRef = useRef<HTMLDivElement>(null);
   const triggerBtnRef = useRef<HTMLButtonElement>(null);
-  const wasOpenRef = useRef(false);
 
-  useEffect(() => {
-    if (!isMenuOpen) {
-      document.body.style.overflow = 'unset';
-      if (wasOpenRef.current) {
-        wasOpenRef.current = false;
-        triggerBtnRef.current?.focus();
-      }
-      return;
-    }
-
-    wasOpenRef.current = true;
-    document.body.style.overflow = 'hidden';
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        setIsMenuOpen(false);
-        return;
-      }
-
-      if (e.key === 'Tab' && drawerRef.current) {
-        const focusable = drawerRef.current.querySelectorAll<HTMLElement>(
-          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
-        );
-        if (focusable.length > 0) {
-          const first = focusable[0];
-          const last = focusable[focusable.length - 1];
-          if (e.shiftKey) {
-            if (document.activeElement === first || document.activeElement === drawerRef.current) {
-              last.focus();
-              e.preventDefault();
-            }
-          } else if (document.activeElement === last) {
-            first.focus();
-            e.preventDefault();
-          }
-        }
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    const timer = setTimeout(() => {
-      const focusable = drawerRef.current?.querySelectorAll<HTMLElement>(
-        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
-      );
-      if (focusable && focusable.length > 0) {
-        focusable[0].focus();
-      }
-    }, 50);
-
-    return () => {
-      clearTimeout(timer);
-      window.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = 'unset';
-    };
-  }, [isMenuOpen]);
+  useFocusTrap({
+    isOpen: isMenuOpen,
+    containerRef: drawerRef,
+    onClose: () => setIsMenuOpen(false),
+    restoreFocusRef: triggerBtnRef,
+  });
 
   const mainItems = [
     { name: 'Home', href: '/dashboard', icon: LayoutDashboard },
@@ -143,7 +93,7 @@ export function BottomNav() {
 
             {isAdmin && (
               <div className="mb-6">
-                <div className="flex items-center gap-1.5 mb-3 text-[#4682b4] dark:text-[#6ba3ce]">
+                <div className="flex items-center gap-1.5 mb-3 text-brand">
                   <ShieldCheck className="w-4 h-4" />
                   <span className="text-xs font-bold uppercase tracking-wider">Menu Admin</span>
                 </div>
@@ -155,7 +105,7 @@ export function BottomNav() {
                         key={item.href}
                         href={item.href}
                         onClick={() => setIsMenuOpen(false)}
-                        className="flex flex-col items-center justify-center p-3 min-h-[56px] rounded-lg bg-slate-50 dark:bg-slate-800/80 hover:bg-[#4682b4]/10 dark:hover:bg-[#4682b4]/20 hover:text-[#4682b4] dark:hover:text-[#6ba3ce] transition text-center gap-1.5 border border-slate-100 dark:border-slate-800"
+                        className="flex flex-col items-center justify-center p-3 min-h-[56px] rounded-lg bg-slate-50 dark:bg-slate-800/80 hover:bg-brand/10 dark:hover:bg-brand/20 hover:text-brand transition text-center gap-1.5 border border-slate-100 dark:border-slate-800"
                       >
                         <Icon className="w-5 h-5 text-slate-600 dark:text-slate-400" />
                         <span className="text-xs font-medium text-slate-800 dark:text-slate-200">{item.name}</span>
@@ -168,7 +118,7 @@ export function BottomNav() {
 
             <div className="flex items-center justify-between p-3 rounded-lg bg-slate-50 dark:bg-slate-800/80 border border-slate-100 dark:border-slate-800 mb-3">
               <div className="flex items-center gap-2">
-                {isDark ? <Moon className="w-4 h-4 text-[#6ba3ce]" /> : <Sun className="w-4 h-4 text-amber-500" />}
+                {isDark ? <Moon className="w-4 h-4 text-brand" /> : <Sun className="w-4 h-4 text-amber-500" />}
                 <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">Tema Tampilan</span>
               </div>
               <button
@@ -203,9 +153,10 @@ export function BottomNav() {
               <Link
                 key={item.href}
                 href={item.href}
+                aria-current={isActive ? 'page' : undefined}
                 className={cn(
                   'flex flex-col items-center justify-center min-h-[44px] py-1 px-3 rounded-lg transition-all duration-150',
-                  isActive ? 'text-[#4682b4] dark:text-[#6ba3ce] font-semibold' : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+                  isActive ? 'text-brand font-semibold' : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
                 )}
               >
                 <Icon className={cn('w-5 h-5 mb-0.5', isActive && 'stroke-[2.5px]')} />

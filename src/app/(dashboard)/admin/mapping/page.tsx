@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
-import { GitFork, Plus, Trash2, School, BookOpen, User, CheckCircle2 } from 'lucide-react';
+import { GitFork, Plus, Trash2, School, BookOpen, User } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/Button';
 import { Select } from '@/components/ui/Select';
@@ -17,7 +17,6 @@ export default function MappingAdminPage() {
   const confirm = useConfirm();
 
   const [activeTab, setActiveTab] = useState<'wali' | 'mapel'>('wali');
-  const [activeSemester, setActiveSemester] = useState<Semester | null>(null);
   const [semesters, setSemesters] = useState<Semester[]>([]);
   const [selectedSemesterId, setSelectedSemesterId] = useState<string>('');
 
@@ -57,7 +56,6 @@ export default function MappingAdminPage() {
       if (semData && semData.length > 0) {
         setSemesters(semData as unknown as Semester[]);
         const active = semData.find((s) => s.is_active) || semData[0];
-        setActiveSemester(active as unknown as Semester);
         setSelectedSemesterId(active.id);
       }
 
@@ -315,11 +313,13 @@ export default function MappingAdminPage() {
       </div>
 
       {/* Tabs */}
-      <div className="flex border-b border-slate-200 dark:border-slate-800">
+      <div role="tablist" aria-label="Kategori Mapping Guru" className="flex border-b border-slate-200 dark:border-slate-800">
         <button
           type="button"
+          role="tab"
+          aria-selected={activeTab === 'wali'}
           onClick={() => setActiveTab('wali')}
-          className={`flex items-center gap-2 px-5 py-3 text-sm font-semibold border-b-2 transition cursor-pointer ${
+          className={`flex items-center gap-2 px-5 py-3 min-h-[44px] text-sm font-semibold border-b-2 transition cursor-pointer ${
             activeTab === 'wali'
               ? 'border-brand text-brand'
               : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
@@ -331,8 +331,10 @@ export default function MappingAdminPage() {
 
         <button
           type="button"
+          role="tab"
+          aria-selected={activeTab === 'mapel'}
           onClick={() => setActiveTab('mapel')}
-          className={`flex items-center gap-2 px-5 py-3 text-sm font-semibold border-b-2 transition cursor-pointer ${
+          className={`flex items-center gap-2 px-5 py-3 min-h-[44px] text-sm font-semibold border-b-2 transition cursor-pointer ${
             activeTab === 'mapel'
               ? 'border-brand text-brand'
               : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'

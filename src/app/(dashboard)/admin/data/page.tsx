@@ -3,15 +3,11 @@
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import {
   Database,
-  User,
   CalendarCheck2,
   GraduationCap,
-  School,
-  BookOpen,
   Edit,
   Download,
   AlertCircle,
-  Trophy,
 } from 'lucide-react';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
@@ -448,9 +444,11 @@ export default function AdminViewAllDataPage() {
       </div>
 
       {/* Tabs */}
-      <div className="flex border-b border-slate-200 dark:border-slate-800">
+      <div role="tablist" aria-label="Kategori Data Guru" className="flex border-b border-slate-200 dark:border-slate-800">
         <button
           type="button"
+          role="tab"
+          aria-selected={activeTab === 'kehadiran'}
           onClick={() => setActiveTab('kehadiran')}
           className={`flex items-center gap-2 px-5 py-3 min-h-[44px] text-sm font-semibold border-b-2 transition cursor-pointer ${
             activeTab === 'kehadiran'
@@ -464,6 +462,8 @@ export default function AdminViewAllDataPage() {
 
         <button
           type="button"
+          role="tab"
+          aria-selected={activeTab === 'nilai'}
           onClick={() => setActiveTab('nilai')}
           className={`flex items-center gap-2 px-5 py-3 min-h-[44px] text-sm font-semibold border-b-2 transition cursor-pointer ${
             activeTab === 'nilai'

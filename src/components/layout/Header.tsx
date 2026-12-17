@@ -6,14 +6,17 @@ import { useAuth } from '@/hooks/useAuth';
 import { Badge } from '@/components/ui/Badge';
 import { createClient } from '@/lib/supabase/client';
 import { useTheme } from '@/lib/theme';
+import { useSharedActiveSemester } from '@/lib/auth-context';
 
 export function Header() {
   const { profile, signOut } = useAuth();
+  const sharedSemester = useSharedActiveSemester();
   const [activeSemester, setActiveSemester] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const { isDark, toggleTheme } = useTheme();
 
   useEffect(() => {
+    if (sharedSemester) return;
     let isMounted = true;
     const supabase = createClient();
 
@@ -49,17 +52,20 @@ export function Header() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [sharedSemester]);
+
+  const resolvedSemester = sharedSemester ? sharedSemester.label : activeSemester;
+  const resolvedLoading = sharedSemester ? sharedSemester.loading : loading;
 
   return (
     <header className="sticky top-0 z-20 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 h-16 px-4 md:px-8 flex items-center justify-between">
       {/* Left: Active Semester & Breadcrumb status */}
       <div className="flex items-center gap-2.5">
-        <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#4682b4]/10 dark:bg-[#4682b4]/20 border border-[#4682b4]/20 dark:border-[#4682b4]/40 text-[#4682b4] dark:text-[#6ba3ce] text-xs font-semibold">
-          <CalendarDays className="w-3.5 h-3.5 text-[#4682b4] dark:text-[#6ba3ce] shrink-0" />
+        <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand/10 dark:bg-brand/20 border border-brand/20 dark:border-brand/40 text-brand text-xs font-semibold">
+          <CalendarDays className="w-3.5 h-3.5 text-brand shrink-0" />
           <span>
             <span className="hidden sm:inline">Semester Aktif: </span>
-            {loading ? '...' : (activeSemester || 'Belum Diatur')}
+            {resolvedLoading ? '...' : (resolvedSemester || 'Belum Diatur')}
           </span>
         </div>
       </div>
@@ -85,7 +91,7 @@ export function Header() {
         <button
           type="button"
           onClick={toggleTheme}
-          className="flex items-center justify-center min-h-[44px] min-w-[44px] rounded-lg text-slate-400 dark:text-slate-400 hover:text-[#4682b4] dark:hover:text-[#6ba3ce] hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+          className="flex items-center justify-center min-h-[44px] min-w-[44px] rounded-lg text-slate-400 dark:text-slate-400 hover:text-brand hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
           title={isDark ? 'Ganti ke Mode Terang' : 'Ganti ke Mode Gelap'}
           aria-label={isDark ? 'Ganti ke Mode Terang' : 'Ganti ke Mode Gelap'}
         >

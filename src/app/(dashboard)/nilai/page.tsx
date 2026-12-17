@@ -10,7 +10,6 @@ import {
   Award,
   TrendingUp,
   BarChart3,
-  BookOpen,
 } from 'lucide-react';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
@@ -425,7 +424,7 @@ export default function RekapNilaiPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <div className="p-2 bg-[#4682b4]/10 dark:bg-[#4682b4]/20 text-[#4682b4] dark:text-[#6ba3ce] rounded-xl">
+            <div className="p-2 bg-brand/10 dark:bg-brand/20 text-brand rounded-xl">
               <GraduationCap className="w-5 h-5" />
             </div>
             <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100">Rekap Nilai & Ranking</h1>
@@ -476,7 +475,7 @@ export default function RekapNilaiPage() {
                   onClick={handleExportAllClassesExcel}
                   className="w-full min-h-[44px] px-3.5 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer flex flex-col justify-center border-t border-slate-100 dark:border-slate-800"
                 >
-                  <span className="text-xs font-semibold text-[#4682b4] dark:text-[#6ba3ce]">
+                  <span className="text-xs font-semibold text-brand">
                     Semua Kelas ({kelasList.length} Kelas)
                   </span>
                   <span className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -500,12 +499,12 @@ export default function RekapNilaiPage() {
       {/* Summary Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs flex items-center gap-3.5">
-          <div className="w-10 h-10 rounded-xl bg-[#4682b4]/10 dark:bg-[#4682b4]/20 text-[#4682b4] dark:text-[#6ba3ce] flex items-center justify-center font-bold">
+          <div className="w-10 h-10 rounded-xl bg-brand/10 dark:bg-brand/20 text-brand flex items-center justify-center font-bold">
             <TrendingUp className="w-5 h-5" />
           </div>
           <div>
             <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">Rata-Rata Kelas</p>
-            <p className="text-lg font-bold text-[#4682b4] dark:text-[#6ba3ce]">
+            <p className="text-lg font-bold text-brand">
               {classAverage > 0 ? formatNumber(classAverage, 1) : '-'}
             </p>
           </div>
@@ -536,7 +535,7 @@ export default function RekapNilaiPage() {
         </div>
 
         <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs flex items-center gap-3.5">
-          <div className="w-10 h-10 rounded-xl bg-[#4682b4]/10 dark:bg-[#4682b4]/20 text-[#4682b4] dark:text-[#6ba3ce] flex items-center justify-center font-bold">
+          <div className="w-10 h-10 rounded-xl bg-brand/10 dark:bg-brand/20 text-brand flex items-center justify-center font-bold">
             <Award className="w-5 h-5" />
           </div>
           <div>
@@ -591,7 +590,7 @@ export default function RekapNilaiPage() {
               onClick={() => setSortMode('ranking')}
               className={`min-h-[44px] px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
                 sortMode === 'ranking'
-                  ? 'bg-white dark:bg-slate-700 text-[#4682b4] dark:text-[#6ba3ce] shadow-xs'
+                  ? 'bg-white dark:bg-slate-700 text-brand shadow-xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
               }`}
             >
@@ -602,7 +601,7 @@ export default function RekapNilaiPage() {
               onClick={() => setSortMode('alphabetical')}
               className={`min-h-[44px] px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
                 sortMode === 'alphabetical'
-                  ? 'bg-white dark:bg-slate-700 text-[#4682b4] dark:text-[#6ba3ce] shadow-xs'
+                  ? 'bg-white dark:bg-slate-700 text-brand shadow-xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
               }`}
             >

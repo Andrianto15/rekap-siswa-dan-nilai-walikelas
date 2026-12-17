@@ -415,7 +415,7 @@ export function ScanKehadiranModal({
                 aria-pressed={ocrMode === 'gemini'}
                 className={`min-h-[44px] px-3 py-2 rounded-lg text-xs font-semibold transition flex flex-col items-start justify-center text-left cursor-pointer ${
                   ocrMode === 'gemini'
-                    ? 'bg-white dark:bg-slate-900 text-[#4682b4] dark:text-[#6ba3ce] shadow-xs border border-slate-200/80 dark:border-slate-700'
+                    ? 'bg-white dark:bg-slate-900 text-brand shadow-xs border border-slate-200/80 dark:border-slate-700'
                     : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
                 }`}
               >
@@ -434,7 +434,7 @@ export function ScanKehadiranModal({
                 aria-pressed={ocrMode === 'browser'}
                 className={`min-h-[44px] px-3 py-2 rounded-lg text-xs font-semibold transition flex flex-col items-start justify-center text-left cursor-pointer ${
                   ocrMode === 'browser'
-                    ? 'bg-white dark:bg-slate-900 text-[#4682b4] dark:text-[#6ba3ce] shadow-xs border border-slate-200/80 dark:border-slate-700'
+                    ? 'bg-white dark:bg-slate-900 text-brand shadow-xs border border-slate-200/80 dark:border-slate-700'
                     : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
                 }`}
               >
@@ -546,7 +546,7 @@ export function ScanKehadiranModal({
               {ocrMode === 'browser' && browserProgress && (
                 <div className="w-full h-2 rounded-full bg-sky-100 dark:bg-slate-800 overflow-hidden">
                   <div
-                    className="h-full bg-[#4682b4] dark:bg-[#6ba3ce] transition-all duration-150"
+                    className="h-full bg-brand transition-all duration-150"
                     style={{ width: `${Math.max(5, browserProgress.progress)}%` }}
                   />
                 </div>
@@ -668,7 +668,7 @@ export function ScanKehadiranModal({
               aria-pressed={filterMode === 'all'}
               className={`min-h-[44px] px-3.5 py-2 rounded-lg text-xs font-semibold border cursor-pointer transition ${
                 filterMode === 'all'
-                  ? 'bg-[#4682b4] text-white border-[#4682b4]'
+                  ? 'bg-brand text-white border-brand'
                   : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700'
               }`}
             >
@@ -680,7 +680,7 @@ export function ScanKehadiranModal({
               aria-pressed={filterMode === 'absent'}
               className={`min-h-[44px] px-3.5 py-2 rounded-lg text-xs font-semibold border cursor-pointer transition ${
                 filterMode === 'absent'
-                  ? 'bg-[#4682b4] text-white border-[#4682b4]'
+                  ? 'bg-brand text-white border-brand'
                   : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700'
               }`}
             >
@@ -744,12 +744,12 @@ export function ScanKehadiranModal({
                             handlePreviewCountChange(row.siswa.id, 'sakit', e.target.value)
                           }
                           aria-label={`Preview Sakit (S) untuk ${row.siswa.nama}`}
-                          className="min-h-[44px] w-full rounded-lg border border-amber-200 dark:border-amber-800/80 bg-amber-50/40 dark:bg-slate-800 px-2 py-2 text-sm font-bold text-center text-slate-900 dark:text-slate-100 tabular-nums focus:outline-none focus:ring-2 focus:ring-[#4682b4]"
+                          className="min-h-[44px] w-full rounded-lg border border-amber-200 dark:border-amber-800/80 bg-amber-50/40 dark:bg-slate-800 px-2 py-2 text-sm font-bold text-center text-slate-900 dark:text-slate-100 tabular-nums focus:outline-none focus:ring-2 focus:ring-brand"
                         />
                       </label>
 
                       <label className="flex flex-col gap-1">
-                        <span className="text-[11px] font-semibold text-[#4682b4] dark:text-[#6ba3ce]">
+                        <span className="text-[11px] font-semibold text-brand">
                           Izin (I)
                         </span>
                         <input
@@ -763,7 +763,7 @@ export function ScanKehadiranModal({
                             handlePreviewCountChange(row.siswa.id, 'izin', e.target.value)
                           }
                           aria-label={`Preview Izin (I) untuk ${row.siswa.nama}`}
-                          className="min-h-[44px] w-full rounded-lg border border-sky-200 dark:border-sky-800/80 bg-sky-50/40 dark:bg-slate-800 px-2 py-2 text-sm font-bold text-center text-slate-900 dark:text-slate-100 tabular-nums focus:outline-none focus:ring-2 focus:ring-[#4682b4]"
+                          className="min-h-[44px] w-full rounded-lg border border-sky-200 dark:border-sky-800/80 bg-sky-50/40 dark:bg-slate-800 px-2 py-2 text-sm font-bold text-center text-slate-900 dark:text-slate-100 tabular-nums focus:outline-none focus:ring-2 focus:ring-brand"
                         />
                       </label>
 
@@ -782,7 +782,7 @@ export function ScanKehadiranModal({
                             handlePreviewCountChange(row.siswa.id, 'alpa', e.target.value)
                           }
                           aria-label={`Preview Alpa (A) untuk ${row.siswa.nama}`}
-                          className="min-h-[44px] w-full rounded-lg border border-rose-200 dark:border-rose-800/80 bg-rose-50/40 dark:bg-slate-800 px-2 py-2 text-sm font-bold text-center text-slate-900 dark:text-slate-100 tabular-nums focus:outline-none focus:ring-2 focus:ring-[#4682b4]"
+                          className="min-h-[44px] w-full rounded-lg border border-rose-200 dark:border-rose-800/80 bg-rose-50/40 dark:bg-slate-800 px-2 py-2 text-sm font-bold text-center text-slate-900 dark:text-slate-100 tabular-nums focus:outline-none focus:ring-2 focus:ring-brand"
                         />
                       </label>
                     </div>
@@ -799,7 +799,7 @@ export function ScanKehadiranModal({
                       <th className="py-2.5 px-3 w-28">NIS</th>
                       <th className="py-2.5 px-3">Nama Siswa</th>
                       <th className="py-2.5 px-2 text-center w-20 text-amber-700 dark:text-amber-300">S</th>
-                      <th className="py-2.5 px-2 text-center w-20 text-[#4682b4] dark:text-[#6ba3ce]">I</th>
+                      <th className="py-2.5 px-2 text-center w-20 text-brand">I</th>
                       <th className="py-2.5 px-2 text-center w-20 text-rose-700 dark:text-rose-300">A</th>
                       <th className="py-2.5 px-3 text-center w-24">Status</th>
                     </tr>
@@ -828,7 +828,7 @@ export function ScanKehadiranModal({
                               handlePreviewCountChange(row.siswa.id, 'sakit', e.target.value)
                             }
                             aria-label={`Preview Sakit (S) untuk ${row.siswa.nama}`}
-                            className="w-16 min-h-[44px] rounded-lg border border-amber-200 dark:border-amber-800/80 bg-white dark:bg-slate-800 px-2 py-1 text-sm font-bold text-center text-slate-900 dark:text-slate-100 tabular-nums focus:outline-none focus:ring-2 focus:ring-[#4682b4]"
+                            className="w-16 min-h-[44px] rounded-lg border border-amber-200 dark:border-amber-800/80 bg-white dark:bg-slate-800 px-2 py-1 text-sm font-bold text-center text-slate-900 dark:text-slate-100 tabular-nums focus:outline-none focus:ring-2 focus:ring-brand"
                           />
                         </td>
                         <td className="py-2 px-2 text-center">
@@ -843,7 +843,7 @@ export function ScanKehadiranModal({
                               handlePreviewCountChange(row.siswa.id, 'izin', e.target.value)
                             }
                             aria-label={`Preview Izin (I) untuk ${row.siswa.nama}`}
-                            className="w-16 min-h-[44px] rounded-lg border border-sky-200 dark:border-sky-800/80 bg-white dark:bg-slate-800 px-2 py-1 text-sm font-bold text-center text-slate-900 dark:text-slate-100 tabular-nums focus:outline-none focus:ring-2 focus:ring-[#4682b4]"
+                            className="w-16 min-h-[44px] rounded-lg border border-sky-200 dark:border-sky-800/80 bg-white dark:bg-slate-800 px-2 py-1 text-sm font-bold text-center text-slate-900 dark:text-slate-100 tabular-nums focus:outline-none focus:ring-2 focus:ring-brand"
                           />
                         </td>
                         <td className="py-2 px-2 text-center">
@@ -858,7 +858,7 @@ export function ScanKehadiranModal({
                               handlePreviewCountChange(row.siswa.id, 'alpa', e.target.value)
                             }
                             aria-label={`Preview Alpa (A) untuk ${row.siswa.nama}`}
-                            className="w-16 min-h-[44px] rounded-lg border border-rose-200 dark:border-rose-800/80 bg-white dark:bg-slate-800 px-2 py-1 text-sm font-bold text-center text-slate-900 dark:text-slate-100 tabular-nums focus:outline-none focus:ring-2 focus:ring-[#4682b4]"
+                            className="w-16 min-h-[44px] rounded-lg border border-rose-200 dark:border-rose-800/80 bg-white dark:bg-slate-800 px-2 py-1 text-sm font-bold text-center text-slate-900 dark:text-slate-100 tabular-nums focus:outline-none focus:ring-2 focus:ring-brand"
                           />
                         </td>
                         <td className="py-2 px-3 text-center">

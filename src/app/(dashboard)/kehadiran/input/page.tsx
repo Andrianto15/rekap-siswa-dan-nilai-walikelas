@@ -95,10 +95,28 @@ function InputKehadiranContent() {
   // Map: `${siswa_id}_${dateStr}` -> 'S' | 'I' | 'A' | 'D' | null
   const [gridStatusMap, setGridStatusMap] = useState<Record<string, KehadiranStatus | null>>({});
   const [initialGridStatusMap, setInitialGridStatusMap] = useState<Record<string, KehadiranStatus | null>>({});
-  // Hovered day for vertical matrix column highlight
-  const [hoveredDay, setHoveredDay] = useState<number | null>(null);
+  // Hovered day for vertical matrix column highlight (DOM-only, zero React re-render)
+  const hoveredDayRef = useRef<number | null>(null);
   const [activeGridCell, setActiveGridCell] = useState<{ row: number; col: number }>({ row: 0, col: 0 });
   const gridTableRef = useRef<HTMLTableElement>(null);
+
+  const handleColumnHover = useCallback((day: number | null) => {
+    if (hoveredDayRef.current === day) return;
+    const table = gridTableRef.current;
+    if (table) {
+      if (hoveredDayRef.current !== null) {
+        table
+          .querySelectorAll(`[data-day="${hoveredDayRef.current}"]`)
+          .forEach((el) => el.removeAttribute('data-col-hovered'));
+      }
+      if (day !== null) {
+        table
+          .querySelectorAll(`[data-day="${day}"]`)
+          .forEach((el) => el.setAttribute('data-col-hovered', 'true'));
+      }
+    }
+    hoveredDayRef.current = day;
+  }, []);
 
   const moveGridFocus = useCallback((nextRow: number, nextCol: number) => {
     setActiveGridCell({ row: nextRow, col: nextCol });
@@ -690,7 +708,7 @@ function InputKehadiranContent() {
           onClick={() => setSubMode('mapel')}
           className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
             subMode === 'mapel'
-              ? 'bg-white dark:bg-slate-700 text-[#4682b4] dark:text-[#6ba3ce] shadow-sm'
+              ? 'bg-white dark:bg-slate-700 text-brand shadow-sm'
               : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
           }`}
         >
@@ -702,7 +720,7 @@ function InputKehadiranContent() {
           onClick={() => setSubMode('keseluruhan')}
           className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
             subMode === 'keseluruhan'
-              ? 'bg-white dark:bg-slate-700 text-[#4682b4] dark:text-[#6ba3ce] shadow-sm'
+              ? 'bg-white dark:bg-slate-700 text-brand shadow-sm'
               : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
           }`}
         >
@@ -724,7 +742,7 @@ function InputKehadiranContent() {
           </Link>
           <div>
             <div className="flex items-center gap-2">
-              <div className="p-2 bg-[#4682b4]/10 dark:bg-[#4682b4]/20 text-[#4682b4] dark:text-[#6ba3ce] rounded-xl">
+              <div className="p-2 bg-brand/10 dark:bg-brand/20 text-brand rounded-xl">
                 <CalendarCheck2 className="w-5 h-5" />
               </div>
               <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100">
@@ -747,7 +765,7 @@ function InputKehadiranContent() {
               onClick={() => setMode('daily')}
               className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold transition cursor-pointer ${
                 mode === 'daily'
-                  ? 'bg-white dark:bg-slate-900 text-[#4682b4] dark:text-[#6ba3ce] shadow-xs'
+                  ? 'bg-white dark:bg-slate-900 text-brand shadow-xs'
                   : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
               }`}
             >
@@ -759,7 +777,7 @@ function InputKehadiranContent() {
               onClick={() => setMode('grid')}
               className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold transition cursor-pointer ${
                 mode === 'grid'
-                  ? 'bg-white dark:bg-slate-900 text-[#4682b4] dark:text-[#6ba3ce] shadow-xs'
+                  ? 'bg-white dark:bg-slate-900 text-brand shadow-xs'
                   : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
               }`}
             >
@@ -820,7 +838,7 @@ function InputKehadiranContent() {
                   />
                 </div>
               ) : (
-                <div className="px-3 py-1.5 bg-[#4682b4]/10 dark:bg-[#4682b4]/20 text-[#4682b4] dark:text-[#6ba3ce] font-bold text-xs rounded-xl border border-[#4682b4]/20 dark:border-[#4682b4]/40">
+                <div className="px-3 py-1.5 bg-brand/10 dark:bg-brand/20 text-brand font-bold text-xs rounded-xl border border-brand/20 dark:border-brand/40">
                   {assignedMapel?.nama || currentMapelName || 'Mapel Diampu'}
                 </div>
               )}
@@ -836,7 +854,7 @@ function InputKehadiranContent() {
                 aria-label="Pilih Tanggal"
                 value={selectedDate}
                 onChange={(e) => setSelectedDate(e.target.value)}
-                className="min-h-[44px] bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-1.5 text-xs font-medium text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#4682b4]/30"
+                className="min-h-[44px] bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-1.5 text-xs font-medium text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand/30"
               />
             </div>
           ) : (
@@ -890,7 +908,7 @@ function InputKehadiranContent() {
               type="button"
               variant="outline"
               size="sm"
-              leftIcon={<Camera className="w-4 h-4 text-[#4682b4] dark:text-[#6ba3ce]" />}
+              leftIcon={<Camera className="w-4 h-4 text-brand" />}
               onClick={() => setScanModalOpen(true)}
             >
               Scan Rekap
@@ -995,12 +1013,12 @@ function InputKehadiranContent() {
                             value={counts.sakit}
                             onChange={(e) => handleKeseluruhanCountChange(siswa.id, 'sakit', e.target.value)}
                             aria-label={`Jumlah Sakit (S) untuk ${siswa.nama}`}
-                            className="min-h-[44px] w-full rounded-lg border border-amber-200 dark:border-amber-800/80 bg-amber-50/40 dark:bg-slate-800 px-3 py-2 text-sm font-bold text-center text-slate-900 dark:text-slate-100 tabular-nums focus:outline-none focus:ring-2 focus:ring-[#4682b4]"
+                            className="min-h-[44px] w-full rounded-lg border border-amber-200 dark:border-amber-800/80 bg-amber-50/40 dark:bg-slate-800 px-3 py-2 text-sm font-bold text-center text-slate-900 dark:text-slate-100 tabular-nums focus:outline-none focus:ring-2 focus:ring-brand"
                           />
                         </label>
 
                         <label className="flex flex-col gap-1">
-                          <span className="text-xs font-semibold text-[#4682b4] dark:text-[#6ba3ce]">
+                          <span className="text-xs font-semibold text-brand">
                             Izin (I)
                           </span>
                           <input
@@ -1012,7 +1030,7 @@ function InputKehadiranContent() {
                             value={counts.izin}
                             onChange={(e) => handleKeseluruhanCountChange(siswa.id, 'izin', e.target.value)}
                             aria-label={`Jumlah Izin (I) untuk ${siswa.nama}`}
-                            className="min-h-[44px] w-full rounded-lg border border-sky-200 dark:border-sky-800/80 bg-sky-50/40 dark:bg-slate-800 px-3 py-2 text-sm font-bold text-center text-slate-900 dark:text-slate-100 tabular-nums focus:outline-none focus:ring-2 focus:ring-[#4682b4]"
+                            className="min-h-[44px] w-full rounded-lg border border-sky-200 dark:border-sky-800/80 bg-sky-50/40 dark:bg-slate-800 px-3 py-2 text-sm font-bold text-center text-slate-900 dark:text-slate-100 tabular-nums focus:outline-none focus:ring-2 focus:ring-brand"
                           />
                         </label>
 
@@ -1029,7 +1047,7 @@ function InputKehadiranContent() {
                             value={counts.alpa}
                             onChange={(e) => handleKeseluruhanCountChange(siswa.id, 'alpa', e.target.value)}
                             aria-label={`Jumlah Alpa (A) untuk ${siswa.nama}`}
-                            className="min-h-[44px] w-full rounded-lg border border-rose-200 dark:border-rose-800/80 bg-rose-50/40 dark:bg-slate-800 px-3 py-2 text-sm font-bold text-center text-slate-900 dark:text-slate-100 tabular-nums focus:outline-none focus:ring-2 focus:ring-[#4682b4]"
+                            className="min-h-[44px] w-full rounded-lg border border-rose-200 dark:border-rose-800/80 bg-rose-50/40 dark:bg-slate-800 px-3 py-2 text-sm font-bold text-center text-slate-900 dark:text-slate-100 tabular-nums focus:outline-none focus:ring-2 focus:ring-brand"
                           />
                         </label>
 
@@ -1046,7 +1064,7 @@ function InputKehadiranContent() {
                             value={counts.dispen}
                             onChange={(e) => handleKeseluruhanCountChange(siswa.id, 'dispen', e.target.value)}
                             aria-label={`Jumlah Dispen (D) untuk ${siswa.nama}`}
-                            className="min-h-[44px] w-full rounded-lg border border-teal-200 dark:border-teal-800/80 bg-teal-50/40 dark:bg-slate-800 px-3 py-2 text-sm font-bold text-center text-slate-900 dark:text-slate-100 tabular-nums focus:outline-none focus:ring-2 focus:ring-[#4682b4]"
+                            className="min-h-[44px] w-full rounded-lg border border-teal-200 dark:border-teal-800/80 bg-teal-50/40 dark:bg-slate-800 px-3 py-2 text-sm font-bold text-center text-slate-900 dark:text-slate-100 tabular-nums focus:outline-none focus:ring-2 focus:ring-brand"
                           />
                         </label>
                       </div>
@@ -1065,7 +1083,7 @@ function InputKehadiranContent() {
                       <th className="py-3 px-4 w-28">NIS</th>
                       <th className="py-3 px-4">Nama Siswa</th>
                       <th className="py-3 px-3 text-center w-24 text-amber-700 dark:text-amber-300">Sakit (S)</th>
-                      <th className="py-3 px-3 text-center w-24 text-[#4682b4] dark:text-[#6ba3ce]">Izin (I)</th>
+                      <th className="py-3 px-3 text-center w-24 text-brand">Izin (I)</th>
                       <th className="py-3 px-3 text-center w-24 text-rose-700 dark:text-rose-300">Alpa (A)</th>
                       <th className="py-3 px-3 text-center w-24 text-teal-700 dark:text-teal-300">Dispen (D)</th>
                       <th className="py-3 px-4 text-center w-24">Total</th>
@@ -1098,7 +1116,7 @@ function InputKehadiranContent() {
                               value={counts.sakit}
                               onChange={(e) => handleKeseluruhanCountChange(siswa.id, 'sakit', e.target.value)}
                               aria-label={`Jumlah Sakit (S) untuk ${siswa.nama}`}
-                              className="w-20 min-h-[44px] rounded-lg border border-amber-200 dark:border-amber-800/80 bg-white dark:bg-slate-800 px-2 py-1.5 text-sm font-bold text-center text-slate-900 dark:text-slate-100 tabular-nums focus:outline-none focus:ring-2 focus:ring-[#4682b4]"
+                              className="w-20 min-h-[44px] rounded-lg border border-amber-200 dark:border-amber-800/80 bg-white dark:bg-slate-800 px-2 py-1.5 text-sm font-bold text-center text-slate-900 dark:text-slate-100 tabular-nums focus:outline-none focus:ring-2 focus:ring-brand"
                             />
                           </td>
                           <td className="py-2.5 px-3 text-center">
@@ -1111,7 +1129,7 @@ function InputKehadiranContent() {
                               value={counts.izin}
                               onChange={(e) => handleKeseluruhanCountChange(siswa.id, 'izin', e.target.value)}
                               aria-label={`Jumlah Izin (I) untuk ${siswa.nama}`}
-                              className="w-20 min-h-[44px] rounded-lg border border-sky-200 dark:border-sky-800/80 bg-white dark:bg-slate-800 px-2 py-1.5 text-sm font-bold text-center text-slate-900 dark:text-slate-100 tabular-nums focus:outline-none focus:ring-2 focus:ring-[#4682b4]"
+                              className="w-20 min-h-[44px] rounded-lg border border-sky-200 dark:border-sky-800/80 bg-white dark:bg-slate-800 px-2 py-1.5 text-sm font-bold text-center text-slate-900 dark:text-slate-100 tabular-nums focus:outline-none focus:ring-2 focus:ring-brand"
                             />
                           </td>
                           <td className="py-2.5 px-3 text-center">
@@ -1124,7 +1142,7 @@ function InputKehadiranContent() {
                               value={counts.alpa}
                               onChange={(e) => handleKeseluruhanCountChange(siswa.id, 'alpa', e.target.value)}
                               aria-label={`Jumlah Alpa (A) untuk ${siswa.nama}`}
-                              className="w-20 min-h-[44px] rounded-lg border border-rose-200 dark:border-rose-800/80 bg-white dark:bg-slate-800 px-2 py-1.5 text-sm font-bold text-center text-slate-900 dark:text-slate-100 tabular-nums focus:outline-none focus:ring-2 focus:ring-[#4682b4]"
+                              className="w-20 min-h-[44px] rounded-lg border border-rose-200 dark:border-rose-800/80 bg-white dark:bg-slate-800 px-2 py-1.5 text-sm font-bold text-center text-slate-900 dark:text-slate-100 tabular-nums focus:outline-none focus:ring-2 focus:ring-brand"
                             />
                           </td>
                           <td className="py-2.5 px-3 text-center">
@@ -1137,7 +1155,7 @@ function InputKehadiranContent() {
                               value={counts.dispen}
                               onChange={(e) => handleKeseluruhanCountChange(siswa.id, 'dispen', e.target.value)}
                               aria-label={`Jumlah Dispen (D) untuk ${siswa.nama}`}
-                              className="w-20 min-h-[44px] rounded-lg border border-teal-200 dark:border-teal-800/80 bg-white dark:bg-slate-800 px-2 py-1.5 text-sm font-bold text-center text-slate-900 dark:text-slate-100 tabular-nums focus:outline-none focus:ring-2 focus:ring-[#4682b4]"
+                              className="w-20 min-h-[44px] rounded-lg border border-teal-200 dark:border-teal-800/80 bg-white dark:bg-slate-800 px-2 py-1.5 text-sm font-bold text-center text-slate-900 dark:text-slate-100 tabular-nums focus:outline-none focus:ring-2 focus:ring-brand"
                             />
                           </td>
                           <td className="py-3 px-4 text-center font-bold text-slate-800 dark:text-slate-200 tabular-nums">
@@ -1290,35 +1308,29 @@ function InputKehadiranContent() {
               ref={gridTableRef}
               role="grid"
               aria-label="Matriks Kehadiran Bulanan"
-              onMouseLeave={() => setHoveredDay(null)}
+              onMouseLeave={() => handleColumnHover(null)}
               className="w-full text-xs text-center border-collapse"
             >
               <thead className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold border-b border-slate-200 dark:border-slate-700 sticky top-0 z-20 shadow-xs">
                 <tr role="row">
                   <th
                     role="columnheader"
-                    onMouseEnter={() => setHoveredDay(null)}
+                    onMouseEnter={() => handleColumnHover(null)}
                     className="p-2.5 text-left sticky top-0 left-0 bg-slate-100 dark:bg-slate-800 z-30 min-w-[160px] border-r border-b border-slate-200 dark:border-slate-700"
                   >
                     Nama Siswa
                   </th>
-                  {Array.from({ length: daysInMonth }, (_, i) => i + 1).map((d) => {
-                    const isColHovered = hoveredDay === d;
-                    return (
-                      <th
-                        key={d}
-                        role="columnheader"
-                        onMouseEnter={() => setHoveredDay(d)}
-                        className={`p-2 min-w-[40px] sm:min-w-[36px] border-r border-b border-slate-200 dark:border-slate-700 last:border-r-0 sticky top-0 z-20 cursor-pointer transition-colors ${
-                          isColHovered
-                            ? 'bg-blue-100 dark:bg-blue-950/70 text-blue-800 dark:text-blue-200 font-bold shadow-xs'
-                            : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200'
-                        }`}
-                      >
-                        {d}
-                      </th>
-                    );
-                  })}
+                  {Array.from({ length: daysInMonth }, (_, i) => i + 1).map((d) => (
+                    <th
+                      key={d}
+                      role="columnheader"
+                      data-day={d}
+                      onMouseEnter={() => handleColumnHover(d)}
+                      className="p-2 min-w-[40px] sm:min-w-[36px] border-r border-b border-slate-200 dark:border-slate-700 last:border-r-0 sticky top-0 z-20 cursor-pointer transition-colors bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 data-[col-hovered=true]:bg-blue-100 dark:data-[col-hovered=true]:bg-blue-950/70 data-[col-hovered=true]:text-blue-800 dark:data-[col-hovered=true]:text-blue-200 data-[col-hovered=true]:font-bold data-[col-hovered=true]:shadow-xs"
+                    >
+                      {d}
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -1339,7 +1351,7 @@ function InputKehadiranContent() {
                     <tr key={siswa.id} role="row" className="group hover:bg-blue-50/80 dark:hover:bg-slate-800/70 transition-colors">
                       <td
                         role="rowheader"
-                        onMouseEnter={() => setHoveredDay(null)}
+                        onMouseEnter={() => handleColumnHover(null)}
                         className="p-2.5 text-left sticky left-0 bg-white dark:bg-slate-900 group-hover:bg-blue-50/80 dark:group-hover:bg-slate-800/90 z-10 border-r border-slate-200 dark:border-slate-800 max-w-[200px] transition-colors"
                       >
                         <div className="font-semibold text-slate-900 dark:text-slate-100 truncate">{siswa.nama}</div>
@@ -1351,7 +1363,6 @@ function InputKehadiranContent() {
                         const dateStr = `${gridYear}-${String(gridMonth).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
                         const key = `${siswa.id}_${dateStr}`;
                         const status = gridStatusMap[key] || null;
-                        const isColHovered = hoveredDay === d;
                         const isActiveCell =
                           Math.min(activeGridCell.row, Math.max(0, siswaList.length - 1)) === rowIdx &&
                           Math.min(activeGridCell.col, Math.max(0, daysInMonth - 1)) === colIdx;
@@ -1370,9 +1381,10 @@ function InputKehadiranContent() {
                           <td
                             key={d}
                             role="gridcell"
+                            data-day={d}
                             data-grid-cell={`${rowIdx}-${colIdx}`}
                             tabIndex={isActiveCell ? 0 : -1}
-                            onMouseEnter={() => setHoveredDay(d)}
+                            onMouseEnter={() => handleColumnHover(d)}
                             onFocus={() => setActiveGridCell({ row: rowIdx, col: colIdx })}
                             onClick={() => {
                               setActiveGridCell({ row: rowIdx, col: colIdx });
@@ -1402,26 +1414,16 @@ function InputKehadiranContent() {
                                 moveGridFocus(rowIdx, daysInMonth - 1);
                               }
                             }}
-                            className={`p-1 min-w-[40px] sm:min-w-[36px] min-h-[44px] h-11 border-r border-slate-100 dark:border-slate-800 last:border-r-0 cursor-pointer font-bold select-none transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4682b4] focus:z-10 ${
+                            className={`p-1 min-w-[40px] sm:min-w-[36px] min-h-[44px] h-11 border-r border-slate-100 dark:border-slate-800 last:border-r-0 cursor-pointer font-bold select-none transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus:z-10 ${
                               status === 'S'
-                                ? isColHovered
-                                  ? 'bg-amber-200 dark:bg-amber-900/60 text-amber-900 dark:text-amber-200 shadow-xs'
-                                  : 'bg-amber-100 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 hover:bg-amber-200 dark:hover:bg-amber-900/60'
+                                ? 'bg-amber-100 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 hover:bg-amber-200 dark:hover:bg-amber-900/60 data-[col-hovered=true]:bg-amber-200 dark:data-[col-hovered=true]:bg-amber-900/60 data-[col-hovered=true]:text-amber-900 dark:data-[col-hovered=true]:text-amber-200 data-[col-hovered=true]:shadow-xs'
                                 : status === 'I'
-                                ? isColHovered
-                                  ? 'bg-sky-200 dark:bg-sky-900/60 text-sky-900 dark:text-sky-200 shadow-xs'
-                                  : 'bg-sky-100 dark:bg-sky-950/50 text-sky-800 dark:text-sky-300 hover:bg-sky-200 dark:hover:bg-sky-900/60'
+                                ? 'bg-sky-100 dark:bg-sky-950/50 text-sky-800 dark:text-sky-300 hover:bg-sky-200 dark:hover:bg-sky-900/60 data-[col-hovered=true]:bg-sky-200 dark:data-[col-hovered=true]:bg-sky-900/60 data-[col-hovered=true]:text-sky-900 dark:data-[col-hovered=true]:text-sky-200 data-[col-hovered=true]:shadow-xs'
                                 : status === 'A'
-                                ? isColHovered
-                                  ? 'bg-rose-200 dark:bg-rose-900/60 text-rose-900 dark:text-rose-200 shadow-xs'
-                                  : 'bg-rose-100 dark:bg-rose-950/50 text-rose-800 dark:text-rose-300 hover:bg-rose-200 dark:hover:bg-rose-900/60'
+                                ? 'bg-rose-100 dark:bg-rose-950/50 text-rose-800 dark:text-rose-300 hover:bg-rose-200 dark:hover:bg-rose-900/60 data-[col-hovered=true]:bg-rose-200 dark:data-[col-hovered=true]:bg-rose-900/60 data-[col-hovered=true]:text-rose-900 dark:data-[col-hovered=true]:text-rose-200 data-[col-hovered=true]:shadow-xs'
                                 : status === 'D'
-                                ? isColHovered
-                                  ? 'bg-teal-200 dark:bg-teal-900/60 text-teal-900 dark:text-teal-200 shadow-xs'
-                                  : 'bg-teal-100 dark:bg-teal-950/50 text-teal-800 dark:text-teal-300 hover:bg-teal-200 dark:hover:bg-teal-900/60'
-                                : isColHovered
-                                ? 'bg-blue-100 dark:bg-blue-950/60 text-blue-950 dark:text-blue-100 font-bold group-hover:bg-blue-200 dark:group-hover:bg-blue-900/60 hover:!bg-blue-300 dark:hover:!bg-blue-800/70'
-                                : 'group-hover:bg-blue-50 dark:group-hover:bg-slate-800/70 group-hover:text-blue-900 dark:group-hover:text-slate-200 hover:!bg-blue-100 dark:hover:!bg-slate-700 hover:!text-blue-950 dark:hover:!text-white text-slate-500 dark:text-slate-400 font-bold'
+                                ? 'bg-teal-100 dark:bg-teal-950/50 text-teal-800 dark:text-teal-300 hover:bg-teal-200 dark:hover:bg-teal-900/60 data-[col-hovered=true]:bg-teal-200 dark:data-[col-hovered=true]:bg-teal-900/60 data-[col-hovered=true]:text-teal-900 dark:data-[col-hovered=true]:text-teal-200 data-[col-hovered=true]:shadow-xs'
+                                : 'group-hover:bg-blue-50 dark:group-hover:bg-slate-800/70 group-hover:text-blue-900 dark:group-hover:text-slate-200 hover:!bg-blue-100 dark:hover:!bg-slate-700 hover:!text-blue-950 dark:hover:!text-white text-slate-500 dark:text-slate-400 font-bold data-[col-hovered=true]:bg-blue-100 dark:data-[col-hovered=true]:bg-blue-950/60 data-[col-hovered=true]:text-blue-950 dark:data-[col-hovered=true]:text-blue-100 data-[col-hovered=true]:group-hover:bg-blue-200 dark:data-[col-hovered=true]:group-hover:bg-blue-900/60'
                             }`}
                             aria-label={`Presensi ${siswa.nama}, Tanggal ${d}: ${statusLabel}`}
                             title={`Presensi ${siswa.nama}, Tanggal ${d}: ${statusLabel} (Klik atau tekan Enter/Spasi untuk ubah)`}

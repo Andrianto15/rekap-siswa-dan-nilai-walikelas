@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState, useCallback } from 'react';
+import React, { createContext, useContext, useState, useCallback, useRef } from 'react';
 import { CheckCircle2, AlertCircle, Info, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -24,6 +24,7 @@ const ToastContext = createContext<ToastContextType | undefined>(undefined);
 
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const idCounterRef = useRef(0);
 
   const removeToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
@@ -41,7 +42,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       message?: string;
       duration?: number;
     }) => {
-      const id = Math.random().toString(36).substring(2, 9);
+      const id = `toast-${++idCounterRef.current}`;
       const newToast: ToastItem = { id, type, title, message };
       setToasts((prev) => [...prev, newToast]);
 

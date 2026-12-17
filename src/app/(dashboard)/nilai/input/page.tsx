@@ -10,7 +10,6 @@ import {
   Save,
   Calculator,
   ArrowLeft,
-  BookOpen,
   FileSpreadsheet,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -715,7 +714,87 @@ export default function InputNilaiPage() {
           </span>
         </div>
 
-        <div className="overflow-x-auto">
+        {/* Mobile Card View */}
+        <div className="md:hidden divide-y divide-slate-100 dark:divide-slate-800">
+          {loading ? (
+            <div className="py-12 text-center text-xs text-slate-500 dark:text-slate-400">
+              Memuat matriks nilai...
+            </div>
+          ) : siswaList.length === 0 ? (
+            <div className="py-12 text-center text-xs text-slate-500 dark:text-slate-400">
+              Belum ada siswa di kelas ini.
+            </div>
+          ) : (
+            siswaList.map((siswa, idx) => {
+              const studentScores = scoresMap[siswa.id] || {};
+              const avg = calculateStudentAvg(siswa.id);
+              const finalVal = finalScoresMap[siswa.id] ?? '';
+
+              return (
+                <div key={siswa.id} className="p-4 space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
+                        {idx + 1}. {siswa.nama}
+                      </p>
+                      <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                        NIS: {siswa.nis}{siswa.nisn ? ` • NISN: ${siswa.nisn}` : ''}
+                      </p>
+                    </div>
+                    <span className="shrink-0 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 tabular-nums">
+                      Rata: {avg > 0 ? formatNumber(avg, 1) : '-'}
+                    </span>
+                  </div>
+
+                  {komponenList.length > 0 && (
+                    <div className="grid grid-cols-2 gap-2.5">
+                      {komponenList.map((comp) => {
+                        const val = studentScores[comp.id] ?? '';
+                        return (
+                          <label key={comp.id} className="flex flex-col gap-1">
+                            <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 truncate">
+                              {comp.nama}
+                            </span>
+                            <input
+                              type="number"
+                              min="0"
+                              max="100"
+                              step="0.5"
+                              placeholder="0"
+                              aria-label={`Nilai ${comp.nama} untuk ${siswa.nama} (Mobile)`}
+                              value={val}
+                              onChange={(e) => handleScoreChange(siswa.id, comp.id, e.target.value)}
+                              className="w-full min-h-[44px] text-center font-semibold text-slate-900 dark:text-slate-100 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-2 py-2 text-sm tabular-nums focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand"
+                            />
+                          </label>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  <label className="flex items-center justify-between gap-3 pt-1">
+                    <span className="text-xs font-bold text-blue-900 dark:text-blue-200">
+                      Nilai Akhir (Raport)
+                    </span>
+                    <input
+                      type="number"
+                      min="0"
+                      max="100"
+                      step="0.5"
+                      placeholder={avg > 0 ? String(avg) : '0'}
+                      aria-label={`Nilai akhir untuk ${siswa.nama} (Mobile)`}
+                      value={finalVal}
+                      onChange={(e) => handleFinalScoreChange(siswa.id, e.target.value)}
+                      className="w-28 min-h-[44px] text-center font-bold text-blue-900 dark:text-blue-200 bg-blue-50/40 dark:bg-slate-800 border border-blue-300 dark:border-blue-700 rounded-xl px-2.5 py-2 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand shadow-xs"
+                    />
+                  </label>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-xs text-left border-collapse">
             <thead className="bg-slate-100/90 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 font-semibold border-b border-slate-200 dark:border-slate-700">
               <tr>

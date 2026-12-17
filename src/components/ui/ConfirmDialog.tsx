@@ -1,8 +1,9 @@
 'use client';
 
-import React, { createContext, useContext, useState, useCallback, useEffect, useRef } from 'react';
+import React, { createContext, useContext, useState, useCallback, useRef } from 'react';
 import { AlertTriangle, Trash2, AlertCircle, Info, X } from 'lucide-react';
 import { Button } from './Button';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
 
 export type ConfirmVariant = 'danger' | 'warning' | 'primary';
 
@@ -29,6 +30,7 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
     options: { message: '' },
   });
 
+  const cancelBtnRef = useRef<HTMLButtonElement>(null);
   const confirmBtnRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
 
@@ -72,59 +74,15 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
-  useEffect(() => {
-    if (dialogState.isOpen) {
-      document.body.style.overflow = 'hidden';
-      // Auto focus confirm button for convenience & keyboard navigation
-      const timer = setTimeout(() => {
-        confirmBtnRef.current?.focus();
-      }, 50);
-      return () => {
-        clearTimeout(timer);
-        document.body.style.overflow = 'unset';
-      };
-    } else {
-      document.body.style.overflow = 'unset';
-    }
-  }, [dialogState.isOpen]);
-
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (!dialogState.isOpen) return;
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        handleClose(false);
-        return;
-      }
-
-      if (e.key === 'Tab' && dialogRef.current) {
-        const focusable = dialogRef.current.querySelectorAll<HTMLElement>(
-          'button:not([disabled]), [href], input:not([disabled]), [tabindex]:not([tabindex="-1"])'
-        );
-        if (focusable.length > 0) {
-          const first = focusable[0];
-          const last = focusable[focusable.length - 1];
-          if (e.shiftKey) {
-            if (document.activeElement === first || document.activeElement === dialogRef.current) {
-              last.focus();
-              e.preventDefault();
-            }
-          } else {
-            if (document.activeElement === last) {
-              first.focus();
-              e.preventDefault();
-            }
-          }
-        }
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [dialogState.isOpen, handleClose]);
-
   const { options, isOpen } = dialogState;
   const variant = options.variant || 'danger';
+
+  useFocusTrap({
+    isOpen,
+    containerRef: dialogRef,
+    onClose: () => handleClose(false),
+    initialFocusRef: variant === 'danger' ? cancelBtnRef : confirmBtnRef,
+  });
 
   // Render variant-based icon badge
   const renderIcon = () => {
@@ -210,6 +168,7 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
             {/* Action Buttons */}
             <div className="mt-6 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5">
               <Button
+                ref={cancelBtnRef}
                 type="button"
                 variant="outline"
                 onClick={() => handleClose(false)}

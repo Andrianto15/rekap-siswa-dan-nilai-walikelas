@@ -2,10 +2,12 @@
 
 import { useEffect, useState, useCallback, useMemo } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { useSharedAuth } from '@/lib/auth-context';
 import type { User } from '@supabase/supabase-js';
 import type { Profile } from '@/lib/types';
 
 export function useAuth() {
+  const sharedAuth = useSharedAuth();
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
@@ -39,6 +41,7 @@ export function useAuth() {
   }, [supabase]);
 
   useEffect(() => {
+    if (sharedAuth) return;
     let isMounted = true;
 
     async function initAuth() {
@@ -81,12 +84,12 @@ export function useAuth() {
       isMounted = false;
       subscription.unsubscribe();
     };
-  }, [supabase, fetchProfile]);
+  }, [sharedAuth, supabase, fetchProfile]);
 
-  const signOut = async () => {
+  const signOut = useCallback(async () => {
     await supabase.auth.signOut();
     window.location.href = '/login';
-  };
+  }, [supabase]);
 
-  return { user, profile, loading, signOut };
+  return sharedAuth ?? { user, profile, loading, signOut };
 }

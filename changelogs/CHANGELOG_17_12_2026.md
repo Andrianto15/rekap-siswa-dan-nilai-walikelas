@@ -61,3 +61,27 @@
   - Mengubah `xlsx` menjadi dynamic `import('xlsx')` secara asinkron.
 - **Testing & QA**:
   - Menambahkan `tests/components/impeccable-audit-p1.test.tsx` dan memperbarui unit test terkait.
+
+## Versi 0.3.45
+### Polish & Penyempurnaan (`/impeccable polish`)
+- **Dialog Focus Safety (`ConfirmDialog.tsx`, `Modal.tsx`)**:
+  - Fokus default ke tombol `Batal` untuk varian `danger`, pemulihan fokus ke pemicu saat dialog ditutup, dan kelengkapan focus trap `select`/`textarea`.
+- **Semantik Navigasi & ARIA Tabs (`Sidebar.tsx`, `BottomNav.tsx`, `admin/data/page.tsx`, `admin/mapping/page.tsx`)**:
+  - Menghapus `<h1>` duplikat di `Sidebar`, menambahkan `aria-current="page"` pada tautan aktif, dan menambahkan `role="tablist"`/`role="tab"`/`aria-selected` pada tab admin.
+- **Reduced Motion, Visual & Cleanup (`globals.css`, `dashboard/page.tsx`, halaman admin/nilai/kehadiran)**:
+  - Menonaktifkan `.animate-pulse` dan `[class*="transition-"]` saat `prefers-reduced-motion: reduce`, menambahkan `tabular-nums` dan token `brand` di dashboard, serta membersihkan impor/state tak terpakai.
+- **Testing & QA**:
+  - Menambahkan `tests/components/impeccable-polish.test.tsx` dan memverifikasi seluruh test suite, TypeScript, serta ESLint.
+
+### Remediasi Audit P2 & P3 (`optimize`, `adapt`, `colorize`, `distill`, `polish`)
+- **Deduplikasi Focus Trap & ID Unik (`src/hooks/useFocusTrap.ts`, `Modal.tsx`, `ConfirmDialog.tsx`, `BottomNav.tsx`)**:
+  - Mengekstrak hook bersama `useFocusTrap` dan mengganti ID statis modal dengan React `useId()`.
+- **Shared Auth & Semester Context (`src/lib/auth-context.ts`, `DashboardContext.tsx`, `DashboardShell.tsx`, `Header.tsx`, `useAuth.ts`)**:
+  - Membagikan state sesi & semester aktif pada `DashboardShell` untuk menghindari query Supabase berulang.
+- **Performa Grid & Responsif Mobile (`kehadiran/input/page.tsx`, `nilai/input/page.tsx`)**:
+  - Menghilangkan re-render React saat hover kolom matriks presensi menggunakan atribut `data-col-hovered`.
+  - Menambahkan tampilan kartu mobile (`md:hidden`) dengan input `min-h-[44px]` pada halaman input nilai.
+- **Token `brand` & Toast ID (`Header.tsx`, `Sidebar.tsx`, `BottomNav.tsx`, `kehadiran/*`, `nilai/*`, `UploadNilaiModal.tsx`, `ScanKehadiranModal.tsx`, `Toast.tsx`)**:
+  - Memigrasikan kelas hex brand ke token `brand` dan mengganti `Math.random()` pada `Toast.tsx` dengan counter deterministik.
+- **Testing & QA**:
+  - Menambahkan `tests/components/impeccable-p2-p3.test.tsx` serta memverifikasi seluruh test suite, TypeScript, dan ESLint.

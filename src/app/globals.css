@@ -146,11 +146,13 @@
   .transition,
   .transition-all,
   .transition-colors,
-  .transition-opacity {
+  .transition-opacity,
+  [class*="transition-"] {
     transition-duration: 0.05s !important;
     animation-duration: 0.05s !important;
   }
-  .animate-spin {
+  .animate-spin,
+  .animate-pulse {
     animation: none !important;
   }
 }

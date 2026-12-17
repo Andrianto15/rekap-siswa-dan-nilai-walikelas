@@ -3,12 +3,9 @@
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import {
   CalendarCheck2,
-  Calendar,
   Download,
   Plus,
   Eye,
-  FileSpreadsheet,
-  AlertTriangle,
   UserCheck,
   ChevronLeft,
   ChevronRight,
@@ -420,7 +417,7 @@ export default function RekapKehadiranPage() {
           onClick={() => setSubMode('mapel')}
           className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
             subMode === 'mapel'
-              ? 'bg-white dark:bg-slate-700 text-[#4682b4] dark:text-[#6ba3ce] shadow-sm'
+              ? 'bg-white dark:bg-slate-700 text-brand shadow-sm'
               : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
           }`}
         >
@@ -432,7 +429,7 @@ export default function RekapKehadiranPage() {
           onClick={() => setSubMode('keseluruhan')}
           className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
             subMode === 'keseluruhan'
-              ? 'bg-white dark:bg-slate-700 text-[#4682b4] dark:text-[#6ba3ce] shadow-sm'
+              ? 'bg-white dark:bg-slate-700 text-brand shadow-sm'
               : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
           }`}
         >
@@ -445,7 +442,7 @@ export default function RekapKehadiranPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <div className="p-2 bg-[#4682b4]/10 dark:bg-[#4682b4]/20 text-[#4682b4] dark:text-[#6ba3ce] rounded-xl">
+            <div className="p-2 bg-brand/10 dark:bg-brand/20 text-brand rounded-xl">
               <CalendarCheck2 className="w-5 h-5" />
             </div>
             <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100">
@@ -495,7 +492,7 @@ export default function RekapKehadiranPage() {
       {/* Summary Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
         <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs flex items-center gap-3.5">
-          <div className="w-10 h-10 rounded-xl bg-[#4682b4]/10 dark:bg-[#4682b4]/20 text-[#4682b4] dark:text-[#6ba3ce] flex items-center justify-center font-bold">
+          <div className="w-10 h-10 rounded-xl bg-brand/10 dark:bg-brand/20 text-brand flex items-center justify-center font-bold">
             <UserCheck className="w-5 h-5" />
           </div>
           <div>
@@ -515,12 +512,12 @@ export default function RekapKehadiranPage() {
         </div>
 
         <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs flex items-center gap-3.5">
-          <div className="w-10 h-10 rounded-xl bg-[#4682b4]/10 dark:bg-[#4682b4]/20 text-[#4682b4] dark:text-[#6ba3ce] flex items-center justify-center font-bold">
+          <div className="w-10 h-10 rounded-xl bg-brand/10 dark:bg-brand/20 text-brand flex items-center justify-center font-bold">
             I
           </div>
           <div>
             <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">Total Izin</p>
-            <p className="text-lg font-bold text-[#4682b4] dark:text-[#6ba3ce]">{totalIzin}</p>
+            <p className="text-lg font-bold text-brand">{totalIzin}</p>
           </div>
         </div>
 
@@ -720,7 +717,7 @@ export default function RekapKehadiranPage() {
                 </TableCell>
                 <TableCell className="text-center">
                   {item.izin > 0 ? (
-                    <span className="font-bold text-[#4682b4] dark:text-[#6ba3ce] bg-[#4682b4]/10 dark:bg-[#4682b4]/20 px-2 py-0.5 rounded-md">
+                    <span className="font-bold text-brand bg-brand/10 dark:bg-brand/20 px-2 py-0.5 rounded-md">
                       {item.izin}
                     </span>
                   ) : (

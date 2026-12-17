@@ -215,7 +215,7 @@ export default function DashboardPage() {
       {isAdmin && (
         <div>
           <div className="flex items-center gap-2 mb-3">
-            <ShieldCheck className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+            <ShieldCheck className="w-4 h-4 text-brand" />
             <h2 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
               Statistik Master Data Sekolah
             </h2>
@@ -226,7 +226,7 @@ export default function DashboardPage() {
                 <School className="w-5 h-5" />
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">Total Kelas</p>
-              <p className="text-xl font-extrabold text-slate-900 dark:text-slate-100">{adminStats.totalKelas}</p>
+              <p className="text-xl font-extrabold text-slate-900 dark:text-slate-100 tabular-nums">{adminStats.totalKelas}</p>
             </div>
 
             <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
@@ -234,7 +234,7 @@ export default function DashboardPage() {
                 <UserCheck className="w-5 h-5" />
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">Total Guru / Akun</p>
-              <p className="text-xl font-extrabold text-slate-900 dark:text-slate-100">{adminStats.totalGuru}</p>
+              <p className="text-xl font-extrabold text-slate-900 dark:text-slate-100 tabular-nums">{adminStats.totalGuru}</p>
             </div>
 
             <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
@@ -242,7 +242,7 @@ export default function DashboardPage() {
                 <Users className="w-5 h-5" />
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">Total Siswa Aktif</p>
-              <p className="text-xl font-extrabold text-slate-900 dark:text-slate-100">{adminStats.totalSiswa}</p>
+              <p className="text-xl font-extrabold text-slate-900 dark:text-slate-100 tabular-nums">{adminStats.totalSiswa}</p>
             </div>
 
             <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
@@ -250,7 +250,7 @@ export default function DashboardPage() {
                 <BookOpen className="w-5 h-5" />
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">Mata Pelajaran</p>
-              <p className="text-xl font-extrabold text-slate-900 dark:text-slate-100">{adminStats.totalMapel}</p>
+              <p className="text-xl font-extrabold text-slate-900 dark:text-slate-100 tabular-nums">{adminStats.totalMapel}</p>
             </div>
           </div>
 
@@ -306,7 +306,7 @@ export default function DashboardPage() {
               Presensi Kelas {waliKelas ? waliKelas.nama : ''} ({currentMonthName})
             </h2>
           </div>
-          <Link href="/kehadiran" className="text-xs text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 font-semibold inline-flex items-center gap-1">
+          <Link href="/kehadiran" className="text-xs text-brand hover:underline font-semibold inline-flex items-center gap-1">
             <span>Lihat Rekap Lengkap</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </Link>
@@ -318,7 +318,7 @@ export default function DashboardPage() {
               <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">Siswa di Kelas</span>
               <Badge variant="default" size="sm">Binaan</Badge>
             </div>
-            <p className="text-2xl font-black text-slate-900 dark:text-slate-100">{loading ? '...' : studentCount}</p>
+            <p className="text-2xl font-black text-slate-900 dark:text-slate-100 tabular-nums">{loading ? '...' : studentCount}</p>
             <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">Siswa terdaftar aktif</p>
           </div>
 
@@ -327,7 +327,7 @@ export default function DashboardPage() {
               <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">Sakit (S)</span>
               <Badge variant="sakit" size="sm">Bulan Ini</Badge>
             </div>
-            <p className="text-2xl font-black text-amber-600 dark:text-amber-400">{loading ? '...' : monthlyAbsences.sakit}</p>
+            <p className="text-2xl font-black text-amber-600 dark:text-amber-400 tabular-nums">{loading ? '...' : monthlyAbsences.sakit}</p>
             <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">Hari tidak hadir</p>
           </div>
 
@@ -336,7 +336,7 @@ export default function DashboardPage() {
               <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">Izin (I)</span>
               <Badge variant="izin" size="sm">Bulan Ini</Badge>
             </div>
-            <p className="text-2xl font-black text-blue-600 dark:text-blue-400">{loading ? '...' : monthlyAbsences.izin}</p>
+            <p className="text-2xl font-black text-blue-600 dark:text-blue-400 tabular-nums">{loading ? '...' : monthlyAbsences.izin}</p>
             <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">Hari dengan keterangan</p>
           </div>
 
@@ -345,7 +345,7 @@ export default function DashboardPage() {
               <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">Alpa (A)</span>
               <Badge variant="alpa" size="sm">Bulan Ini</Badge>
             </div>
-            <p className="text-2xl font-black text-rose-600 dark:text-rose-400">{loading ? '...' : monthlyAbsences.alpa}</p>
+            <p className="text-2xl font-black text-rose-600 dark:text-rose-400 tabular-nums">{loading ? '...' : monthlyAbsences.alpa}</p>
             <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">Tanpa keterangan</p>
           </div>
 
@@ -354,7 +354,7 @@ export default function DashboardPage() {
               <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">Dispen (D)</span>
               <Badge variant="dispen" size="sm">Bulan Ini</Badge>
             </div>
-            <p className="text-2xl font-black text-teal-600 dark:text-teal-400">{loading ? '...' : monthlyAbsences.dispen}</p>
+            <p className="text-2xl font-black text-teal-600 dark:text-teal-400 tabular-nums">{loading ? '...' : monthlyAbsences.dispen}</p>
             <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">Dispensasi resmi</p>
           </div>
         </div>
@@ -435,7 +435,7 @@ export default function DashboardPage() {
       {isAdmin && (
         <div className="bg-slate-100/70 dark:bg-slate-900/60 p-5 rounded-3xl border border-slate-200 dark:border-slate-800 space-y-3">
           <div className="flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+            <ShieldCheck className="w-4 h-4 text-brand" />
             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200">
               Pintasan Menu Administrator
             </h3>
@@ -443,7 +443,7 @@ export default function DashboardPage() {
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
             <Link
               href="/admin/periode"
-              className="p-3 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-blue-400 dark:hover:border-blue-500 text-center flex flex-col items-center gap-1.5 transition text-slate-800 dark:text-slate-200 hover:text-blue-600 dark:hover:text-blue-400"
+              className="p-3 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-brand text-center flex flex-col items-center gap-1.5 transition text-slate-800 dark:text-slate-200 hover:text-brand"
             >
               <CalendarDays className="w-5 h-5 text-slate-500 dark:text-slate-400" />
               <span className="text-xs font-semibold">Tahun & Sem</span>
@@ -451,7 +451,7 @@ export default function DashboardPage() {
 
             <Link
               href="/admin/kelas"
-              className="p-3 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-blue-400 dark:hover:border-blue-500 text-center flex flex-col items-center gap-1.5 transition text-slate-800 dark:text-slate-200 hover:text-blue-600 dark:hover:text-blue-400"
+              className="p-3 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-brand text-center flex flex-col items-center gap-1.5 transition text-slate-800 dark:text-slate-200 hover:text-brand"
             >
               <School className="w-5 h-5 text-slate-500 dark:text-slate-400" />
               <span className="text-xs font-semibold">Master Kelas</span>
@@ -459,7 +459,7 @@ export default function DashboardPage() {
 
             <Link
               href="/admin/mapel"
-              className="p-3 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-blue-400 dark:hover:border-blue-500 text-center flex flex-col items-center gap-1.5 transition text-slate-800 dark:text-slate-200 hover:text-blue-600 dark:hover:text-blue-400"
+              className="p-3 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-brand text-center flex flex-col items-center gap-1.5 transition text-slate-800 dark:text-slate-200 hover:text-brand"
             >
               <BookOpen className="w-5 h-5 text-slate-500 dark:text-slate-400" />
               <span className="text-xs font-semibold">Master Mapel</span>
@@ -467,7 +467,7 @@ export default function DashboardPage() {
 
             <Link
               href="/admin/users"
-              className="p-3 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-blue-400 dark:hover:border-blue-500 text-center flex flex-col items-center gap-1.5 transition text-slate-800 dark:text-slate-200 hover:text-blue-600 dark:hover:text-blue-400"
+              className="p-3 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-brand text-center flex flex-col items-center gap-1.5 transition text-slate-800 dark:text-slate-200 hover:text-brand"
             >
               <UserCheck className="w-5 h-5 text-slate-500 dark:text-slate-400" />
               <span className="text-xs font-semibold">Kelola User</span>
@@ -475,7 +475,7 @@ export default function DashboardPage() {
 
             <Link
               href="/admin/mapping"
-              className="p-3 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-blue-400 dark:hover:border-blue-500 text-center flex flex-col items-center gap-1.5 transition text-slate-800 dark:text-slate-200 hover:text-blue-600 dark:hover:text-blue-400"
+              className="p-3 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-brand text-center flex flex-col items-center gap-1.5 transition text-slate-800 dark:text-slate-200 hover:text-brand"
             >
               <GitFork className="w-5 h-5 text-slate-500 dark:text-slate-400" />
               <span className="text-xs font-semibold">Mapping Guru</span>
@@ -483,7 +483,7 @@ export default function DashboardPage() {
 
             <Link
               href="/admin/data"
-              className="p-3 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-blue-400 dark:hover:border-blue-500 text-center flex flex-col items-center gap-1.5 transition text-slate-800 dark:text-slate-200 hover:text-blue-600 dark:hover:text-blue-400"
+              className="p-3 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-brand text-center flex flex-col items-center gap-1.5 transition text-slate-800 dark:text-slate-200 hover:text-brand"
             >
               <Database className="w-5 h-5 text-slate-500 dark:text-slate-400" />
               <span className="text-xs font-semibold">Semua Data</span>
