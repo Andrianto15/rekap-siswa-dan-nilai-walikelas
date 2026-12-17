@@ -281,6 +281,10 @@ Aplikasi web **mobile-first** untuk guru wali kelas dalam mengelola **rekap keha
 - **Tombol Keluar & Konfigurasi Overlay Lingkungan Pengembangan (`Sidebar.tsx`, `next.config.ts`)**:
   - Tombol aksi Keluar akun pada sidebar navigasi menggunakan ikon standar `LogOut` dari `lucide-react` dengan standar aksesibilitas touch target minimal 44px (`min-h-[44px]`), atribut `title="Keluar"`, serta `aria-label="Keluar"`.
   - Mengonfigurasi `devIndicators: false` pada `next.config.ts` untuk menonaktifkan badge floating developer indicator Next.js ("N") di pojok kiri bawah yang menutupi ikon tombol keluar pada lingkungan development (`next dev`).
+- **Fitur Collapse Side Menu Desktop (`DashboardShell.tsx`, `Sidebar.tsx`)**:
+  - Pengguna desktop (`>=md`) dapat menciutkan (`md:w-20`) atau memperluas (`md:w-64`) sidebar melalui tombol toggle (`PanelLeftClose` / `PanelLeftOpen`, touch target `min-h-[44px] min-w-[44px]`, atribut `aria-label` & `aria-expanded`) di header sidebar.
+  - State collapse dikelola pada `DashboardShell.tsx` dengan penyesuaian padding konten utama dinamis (`md:pl-20` vs `md:pl-64`, transisi `duration-200`) serta persistensi `localStorage` (`sidebar-collapsed`).
+  - Saat diciutkan, teks brand, header section, label menu, dan teks tombol keluar disembunyikan, ikon dipusatkan dengan tooltip `title` pada setiap item navigasi; tampilan mobile tetap menggunakan `BottomNav`.
 - **Lisensi Repositori**:
   - Seluruh repositori dan source code dilisensikan di bawah open-source [MIT License](file:///Users/andriantonuriskandar/Documents/Playground/rekap-siswa-dan-nilai-walikelas/LICENSE) dengan atribusi hak cipta tahun 2026.
 - **Komponen Footer Terpadu Pascartautentikasi (`Footer.tsx`, `DashboardLayout.tsx`)**:
