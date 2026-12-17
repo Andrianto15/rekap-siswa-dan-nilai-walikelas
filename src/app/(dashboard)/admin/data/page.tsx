@@ -18,6 +18,7 @@ import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell, TableEmp
 import { useToast } from '@/components/ui/Toast';
 import { useRole } from '@/hooks/useRole';
 import { exportToExcel } from '@/lib/excel';
+import { buildRekapNilaiList } from '@/lib/rekap-nilai-export';
 import { formatNumber } from '@/lib/utils';
 import type { Profile, Kelas, Mapel, Semester, Siswa, GuruKelas, GuruMapel, KehadiranKeseluruhan, KomponenNilai, Nilai, NilaiAkhir, RekapKehadiranSiswa, RekapNilaiSiswa } from '@/lib/types';
 import { aggregateKehadiranKeseluruhan } from '@/lib/kehadiran-keseluruhan';
@@ -253,44 +254,18 @@ export default function AdminViewAllDataPage() {
   }, [attendanceStudents, attendanceRecords]);
 
   // Aggregate grading data
-  const rekapNilai: RekapNilaiSiswa[] = useMemo(() => {
-    const list = gradingStudents.map((siswa) => {
-      const nilaiKomponen: Record<string, number | null> = {};
-      let total = 0;
-      let count = 0;
-
-      komponenList.forEach((comp) => {
-        const record = nilaiList.find(
-          (n) => n.siswa_id === siswa.id && n.komponen_nilai_id === comp.id
-        );
-        if (record && typeof record.nilai === 'number') {
-          nilaiKomponen[comp.id] = record.nilai;
-          total += record.nilai;
-          count += 1;
-        } else {
-          nilaiKomponen[comp.id] = null;
-        }
-      });
-
-      const avg = count > 0 ? parseFloat((total / count).toFixed(1)) : 0;
-      const finalRec = nilaiAkhirList.find((na) => na.siswa_id === siswa.id);
-      const finalScore = finalRec && typeof finalRec.nilai_akhir === 'number' ? finalRec.nilai_akhir : avg;
-
-      return {
-        siswa,
-        nilaiKomponen,
-        rataRata: avg,
-        nilaiAkhir: finalScore,
-      };
-    });
-
-    return [...list]
-      .sort((a, b) => b.nilaiAkhir - a.nilaiAkhir)
-      .map((item, idx) => ({
-        ...item,
-        ranking: item.nilaiAkhir > 0 ? idx + 1 : undefined,
-      }));
-  }, [gradingStudents, komponenList, nilaiList, nilaiAkhirList]);
+  const rekapNilai: RekapNilaiSiswa[] = useMemo(
+    () =>
+      buildRekapNilaiList({
+        siswaList: gradingStudents,
+        komponenList,
+        nilaiList,
+        nilaiAkhirList,
+        attendanceRecords: [],
+        sortMode: 'ranking',
+      }),
+    [gradingStudents, komponenList, nilaiList, nilaiAkhirList]
+  );
 
   // Export Attendance
   const handleExportAttendance = async () => {

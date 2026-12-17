@@ -141,4 +141,16 @@ describe('Supabase Middleware updateSession', () => {
     expect(res.status).toBe(200);
     expect(res.headers.get('location')).toBeNull();
   });
+
+  it('should return 401 JSON for unauthenticated /api/* requests instead of redirecting to /login', async () => {
+    const reqApi = createMockRequest('http://localhost:3000/api/admin/users');
+    mockSupabase.auth.getUser.mockResolvedValue({ data: { user: null } });
+
+    const res = await updateSession(reqApi);
+    const json = await res.json();
+
+    expect(res.status).toBe(401);
+    expect(json).toEqual({ error: 'Unauthorized' });
+    expect(res.headers.get('location')).toBeNull();
+  });
 });

@@ -137,3 +137,23 @@
   - Seluruh 51 test suites lulus (345 tests passed), `tsc --noEmit` 0 error, `npm run lint` 0 error.
 - **PRD**:
   - Memperbarui Bagian 9 `doc/PRD.md` dengan spesifikasi skala multi-kelas dan isolasi komponen nilai guru.
+
+## Versi 0.3.49
+### Perbaikan Keamanan Ekspor, OCR Fallback, & Cleanup (Audit Batch 4: 15–20)
+- **Sanitasi Formula Injection Global (`src/lib/excel.ts`)**:
+  - Menambahkan `sanitizeExcelExportValue` pada `buildWorksheet` dan `downloadExcelTemplate` sehingga seluruh ekspor Excel (`rekap-nilai`, `kehadiran`, `admin/data`, template) terlindungi dari formula injection (`=`, `+`, `-`, `@`).
+- **Soft-Delete Nilai yang Dikosongkan (`src/app/(dashboard)/nilai/input/page.tsx`)**:
+  - Memperbarui `handleSaveAllGrades` untuk men-soft-delete baris `nilai` aktif ketika sel nilai dikosongkan (`''`).
+- **Hitungan Siswa Aktif di Master Kelas (`src/app/(dashboard)/admin/kelas/page.tsx`)**:
+  - Mengganti `siswa (count)` dengan agregasi `summarizeActiveStudentsPerClass` berbasis semester aktif dan `deleted_at is null`.
+- **Perbaikan Fallback Header OCR Browser (`src/lib/kehadiran-ocr.ts`)**:
+  - Memperbaiki kondisi `iCandidates` di `detectSiaHeaderColumns` agar header kolom `I` yang terbaca sebagai `1` atau `|` tetap terdeteksi.
+- **Deduplikasi Rekap Nilai & Save Kehadiran Keseluruhan (`src/app/(dashboard)/admin/data/page.tsx`, `src/lib/kehadiran-keseluruhan.ts`, `src/app/(dashboard)/kehadiran/input/page.tsx`, `src/components/kehadiran/ScanKehadiranModal.tsx`)**:
+  - Mengganti agregasi inline di `admin/data/page.tsx` dengan `buildRekapNilaiList`, serta mengekstrak `executeKehadiranKeseluruhanSave` untuk dipakai bersama di `kehadiran/input` dan `ScanKehadiranModal`.
+- **Respons `401 JSON` Middleware API (`src/lib/supabase/middleware.ts`)**:
+  - Mengembalikan `NextResponse.json({ error: 'Unauthorized' }, { status: 401 })` untuk permintaan `/api/*` yang belum terautentikasi.
+- **Testing & QA**:
+  - Menambahkan unit test di `tests/lib/excel.test.ts`, `tests/lib/kehadiran-ocr.test.ts`, dan `tests/lib/supabase/middleware.test.ts`.
+  - Seluruh 51 test suites lulus (348 tests passed), `tsc --noEmit` 0 error, `npm run lint` 0 error.
+- **PRD**:
+  - Memperbarui Bagian 9 `doc/PRD.md` sesuai perbaikan Batch 4.

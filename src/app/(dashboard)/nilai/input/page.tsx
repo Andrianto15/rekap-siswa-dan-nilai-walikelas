@@ -358,8 +358,8 @@ export default function InputNilaiPage() {
         });
       });
 
-      // Save / Update nilai
-      if (nilaiRows.length > 0) {
+      // Save / Update / Soft-delete cleared nilai
+      if (compIds.length > 0) {
         const { data: existingNilai, error: fetchNilaiErr } = await supabase
           .from('nilai')
           .select('id, siswa_id, komponen_nilai_id, deleted_at')
@@ -369,12 +369,27 @@ export default function InputNilaiPage() {
         if (fetchNilaiErr) throw fetchNilaiErr;
 
         const existingNilaiMap = new Map<string, { id: string; deleted_at?: string | null }>();
+        const nilaiToSoftDeleteIds: string[] = [];
+
         for (const rec of existingNilai || []) {
           const key = `${rec.siswa_id}_${rec.komponen_nilai_id}`;
           const prev = existingNilaiMap.get(key);
           if (!prev || (prev.deleted_at && !rec.deleted_at)) {
             existingNilaiMap.set(key, rec);
           }
+
+          if (!rec.deleted_at && typeof scoresMap[rec.siswa_id]?.[rec.komponen_nilai_id] !== 'number') {
+            nilaiToSoftDeleteIds.push(rec.id);
+          }
+        }
+
+        if (nilaiToSoftDeleteIds.length > 0) {
+          const nowIso = new Date().toISOString();
+          const { error: deleteNilaiErr } = await supabase
+            .from('nilai')
+            .update({ deleted_at: nowIso, updated_at: nowIso })
+            .in('id', nilaiToSoftDeleteIds);
+          if (deleteNilaiErr) throw deleteNilaiErr;
         }
 
         const nilaiToInsert: {

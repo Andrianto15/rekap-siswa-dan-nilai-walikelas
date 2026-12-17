@@ -39,6 +39,7 @@ import {
   EMPTY_KEHADIRAN_COUNTS,
   MAX_MONTHLY_ATTENDANCE,
   buildMonthlyCountsMap,
+  executeKehadiranKeseluruhanSave,
   hasKehadiranKeseluruhanChanges,
   parseMonthYearParams,
   partitionKehadiranKeseluruhanSave,
@@ -460,7 +461,7 @@ function InputKehadiranContent() {
 
     try {
       const nowIso = new Date().toISOString();
-      const { toInsert, toUpdate, toSoftDeleteIds } = partitionKehadiranKeseluruhanSave({
+      const plan = partitionKehadiranKeseluruhanSave({
         siswaIds: siswaList.map((s) => s.id),
         countsMap: keseluruhanCountsMap,
         existingRecords: keseluruhanRecords,
@@ -470,39 +471,7 @@ function InputKehadiranContent() {
         nowIso,
       });
 
-      if (toSoftDeleteIds.length > 0) {
-        const { error: deleteError } = await supabase
-          .from('kehadiran_keseluruhan')
-          .update({ deleted_at: nowIso, updated_at: nowIso })
-          .in('id', toSoftDeleteIds);
-        if (deleteError) throw deleteError;
-      }
-
-      if (toUpdate.length > 0) {
-        const updateResults = await Promise.all(
-          toUpdate.map((item) =>
-            supabase
-              .from('kehadiran_keseluruhan')
-              .update({
-                sakit: item.sakit,
-                izin: item.izin,
-                alpa: item.alpa,
-                dispen: item.dispen,
-                updated_at: item.updated_at,
-              })
-              .eq('id', item.id)
-          )
-        );
-        const failedUpdate = updateResults.find((res) => res.error);
-        if (failedUpdate?.error) throw failedUpdate.error;
-      }
-
-      if (toInsert.length > 0) {
-        const { error: insertError } = await supabase
-          .from('kehadiran_keseluruhan')
-          .insert(toInsert);
-        if (insertError) throw insertError;
-      }
+      await executeKehadiranKeseluruhanSave(supabase, plan, nowIso);
 
       const monthLabel = new Intl.DateTimeFormat('id-ID', {
         month: 'long',

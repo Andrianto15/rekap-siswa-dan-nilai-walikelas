@@ -262,7 +262,7 @@ function parseTsvWords(tsv: string): TsvWord[] {
 
 function detectSiaHeaderColumns(words: TsvWord[]): { sX: number; iX: number; aX: number; headerTop: number } | null {
   const sCandidates = words.filter((w) => w.text.toUpperCase() === 'S');
-  const iCandidates = words.filter((w) => ['I', '1', '|'].includes(w.text.toUpperCase()) && w.text.toUpperCase() === 'I');
+  const iCandidates = words.filter((w) => ['I', '1', '|'].includes(w.text.toUpperCase()));
   const aCandidates = words.filter((w) => w.text.toUpperCase() === 'A');
 
   let best: { sX: number; iX: number; aX: number; headerTop: number; score: number } | null = null;

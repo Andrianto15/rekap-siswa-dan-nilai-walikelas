@@ -9,6 +9,7 @@ import { Modal } from '@/components/ui/Modal';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell, TableEmpty } from '@/components/ui/Table';
 import { useToast } from '@/components/ui/Toast';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
+import { summarizeActiveStudentsPerClass } from '@/lib/dashboard';
 import type { Kelas } from '@/lib/types';
 
 interface KelasWithCount extends Kelas {
@@ -32,29 +33,42 @@ export default function KelasAdminPage() {
   const fetchKelas = useCallback(async () => {
     setLoading(true);
     try {
-      const { data, error } = await supabase
-        .from('kelas')
-        .select(`
-          *,
-          siswa (count)
-        `)
-        .is('deleted_at', null)
-        .order('nama', { ascending: true });
+      const [{ data: semData }, { data: kelasData, error: kelasError }] = await Promise.all([
+        supabase
+          .from('semester')
+          .select('id')
+          .eq('is_active', true)
+          .is('deleted_at', null)
+          .single(),
+        supabase
+          .from('kelas')
+          .select('*')
+          .is('deleted_at', null)
+          .order('nama', { ascending: true }),
+      ]);
 
-      if (error) throw error;
+      if (kelasError) throw kelasError;
 
-      interface SupabaseKelasQueryItem {
-        id: string;
-        nama: string;
-        created_at?: string;
-        siswa?: { count: number }[];
+      const kelasRows = (kelasData || []) as Kelas[];
+      let siswaRows: { kelas_id: string }[] = [];
+
+      if (semData?.id) {
+        const { data: sData, error: sError } = await supabase
+          .from('siswa')
+          .select('kelas_id')
+          .eq('semester_id', semData.id)
+          .is('deleted_at', null);
+        if (sError) throw sError;
+        siswaRows = (sData || []) as { kelas_id: string }[];
       }
 
-      const formatted: KelasWithCount[] = ((data || []) as unknown as SupabaseKelasQueryItem[]).map((item) => ({
-        id: item.id,
-        nama: item.nama,
-        created_at: item.created_at,
-        siswaCount: item.siswa?.[0]?.count ?? 0,
+      const countsById = new Map(
+        summarizeActiveStudentsPerClass(kelasRows, siswaRows).map((c) => [c.id, c.count])
+      );
+
+      const formatted: KelasWithCount[] = kelasRows.map((item) => ({
+        ...item,
+        siswaCount: countsById.get(item.id) ?? 0,
       }));
 
       setKelasList(formatted);

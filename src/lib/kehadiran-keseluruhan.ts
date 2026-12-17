@@ -286,3 +286,47 @@ export function sumKehadiranKeseluruhanTotals(records: KehadiranKeseluruhan[]): 
     { ...EMPTY_KEHADIRAN_COUNTS }
   );
 }
+
+/**
+ * Execute a partitioned kehadiran_keseluruhan save plan (soft-deletes, updates, inserts).
+ */
+export async function executeKehadiranKeseluruhanSave(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  supabase: { from: (table: string) => any },
+  plan: ReturnType<typeof partitionKehadiranKeseluruhanSave>,
+  nowIso: string
+): Promise<void> {
+  if (plan.toSoftDeleteIds.length > 0) {
+    const { error: deleteError } = await supabase
+      .from('kehadiran_keseluruhan')
+      .update({ deleted_at: nowIso, updated_at: nowIso })
+      .in('id', plan.toSoftDeleteIds);
+    if (deleteError) throw deleteError;
+  }
+
+  if (plan.toUpdate.length > 0) {
+    const updateResults = await Promise.all(
+      plan.toUpdate.map((item) =>
+        supabase
+          .from('kehadiran_keseluruhan')
+          .update({
+            sakit: item.sakit,
+            izin: item.izin,
+            alpa: item.alpa,
+            dispen: item.dispen,
+            updated_at: item.updated_at,
+          })
+          .eq('id', item.id)
+      )
+    );
+    const failedUpdate = updateResults.find((res: { error?: unknown }) => res.error);
+    if (failedUpdate?.error) throw failedUpdate.error;
+  }
+
+  if (plan.toInsert.length > 0) {
+    const { error: insertError } = await supabase
+      .from('kehadiran_keseluruhan')
+      .insert(plan.toInsert);
+    if (insertError) throw insertError;
+  }
+}

@@ -336,11 +336,15 @@ Sesuai hasil audit keamanan menyeluruh dan mematuhi aturan wewenang wali kelas (
   - **Pencegahan Manipulasi Nilai Lintas Kelas & Mapel (BOLA Fix)**: Kebijakan mutasi tabel `komponen_nilai`, `nilai`, dan `nilai_akhir` mewajibkan verifikasi relasi penugasan aktif di `guru_mapel` (`deleted_at is null`) atau hak Admin, menghapus celah otorisasi mandiri `guru_id = auth.uid()`.
 - **Proteksi Route Middleware & Sanitasi Auth Callback/Login**:
   - Rute pertukaran kode autentikasi `/auth/callback` diizinkan diakses tanpa session aktif pada middleware Next.js.
+  - Permintaan tanpa autentikasi ke endpoint `/api/*` langsung mengembalikan respons JSON `401 Unauthorized` alih-alih pengalihan HTML ke `/login`.
   - Filter berkas publik pada middleware diganti dari shortcut titik longgar (`pathname.includes('.')`) menjadi regex ekstensi aset statis presisi (`.(svg|png|jpg|jpeg|gif|webp|ico|css|js|woff|woff2|ttf|eot)$`).
   - Helper bersama `sanitizeRedirectPath` (`src/lib/utils.ts`) digunakan pada `/auth/callback` dan `/login` untuk mensterilkan parameter `next`/`redirect` dengan memvalidasi awalan `/` tunggal serta menolak URL protocol-relative (`//`, `/\`) maupun protokol eksternal guna mencegah serangan Open Redirect.
 - **Validasi Berkas Impor Siswa & Upload Nilai (DoS, Formula Injection, & Class Isolation)**:
   - Pembatasan ukuran berkas impor Excel maksimal 2MB (`MAX_EXCEL_FILE_SIZE = 2 * 1024 * 1024`) serta validasi format ekstensi (`.xlsx`, `.xls`) sebelum berkas dimuat ke memori browser via `FileReader`.
+  - Seluruh ekspor Excel dan unduhan template (`src/lib/excel.ts`) menerapkan `sanitizeExcelExportValue` untuk menetralkan sel teks berawalan pemicu formula (`=`, `+`, `-`, `@`) dengan prefiks `'`.
   - Pada fitur Upload Nilai Excel (`/nilai/input`), pencocokan `NIS` dikunci hanya terhadap daftar siswa pada cakupan yang dipilih (`Per Kelas` = kelas target, `Per Tingkat` = kelas-kelas pada tingkat terpilih di semester aktif yang berhak diakses via RLS), baris dengan kolom `Kelas` yang tidak cocok dengan kelas target / kelas siswa tersebut ditolak di pratinjau, sel teks pada template download disanitasi dari awalan pemicu formula Excel (`=`, `+`, `-`, `@`), dan mutasi database tetap dijaga oleh kebijakan RLS `komponen_nilai`, `nilai`, dan `nilai_akhir`.
+  - Pada input nilai manual (`/nilai/input`), sel nilai yang dikosongkan dan disimpan kembali otomatis di-soft-delete (`deleted_at`) dari database agar nilai lama tidak tertinggal.
+  - Hitungan jumlah siswa pada `/admin/kelas` disaring berdasarkan semester aktif dan siswa aktif (`deleted_at is null`), dan OCR browser (`parseTesseractOcrResult`) mendukung fallback deteksi header kolom `I` yang terbaca sebagai `1` atau `|`.
 - **Isolasi Klien Server Admin**:
   - Inisialisasi `createAdminClient()` diisolasi secara mandiri menggunakan `@supabase/supabase-js` dengan `persistSession: false` tanpa pembagian cookie store sesi pengguna biasa.
   - Menghapus fallback diam-diam ke `NEXT_PUBLIC_SUPABASE_ANON_KEY` dan melempar error eksplisit jika variabel `SUPABASE_SERVICE_ROLE_KEY` tidak tersedia di environment server.

@@ -259,5 +259,28 @@ describe('kehadiran-ocr helpers', () => {
         's-3': { sakit: 0, izin: 0, alpa: 4, dispen: 1 },
       });
     });
+
+    it('detects S/I/A columns in Tesseract TSV even when header I is misread as 1 or |', () => {
+      const tsv = [
+        'level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext',
+        '5\t1\t1\t1\t1\t1\t500\t10\t20\t20\t95\tS',
+        '5\t1\t1\t1\t1\t2\t550\t10\t20\t20\t95\t1',
+        '5\t1\t1\t1\t1\t3\t600\t10\t20\t20\t95\tA',
+        '5\t1\t1\t2\t1\t1\t50\t100\t80\t20\t95\t252610008',
+        '5\t1\t1\t2\t1\t2\t500\t100\t20\t20\t95\t2',
+        '5\t1\t1\t2\t1\t3\t550\t100\t20\t20\t95\t3',
+        '5\t1\t1\t2\t1\t4\t600\t100\t20\t20\t95\t1',
+      ].join('\n');
+
+      expect(parseTesseractOcrResult({ tsv, siswaList })).toEqual([
+        {
+          nis: '252610008',
+          nama: 'ADITIA MAULANA PRATAMA',
+          sakit: 2,
+          izin: 3,
+          alpa: 1,
+        },
+      ]);
+    });
   });
 });

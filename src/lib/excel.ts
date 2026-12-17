@@ -23,6 +23,19 @@ function downloadWorkbook(XLSX: typeof XLSXTypes, workbook: XLSXTypes.WorkBook, 
 }
 
 /**
+ * Neutralize spreadsheet formula triggers (=, +, -, @) when exporting text cells.
+ * Preserves the single '-' placeholder used for empty cells.
+ */
+export function sanitizeExcelExportValue<T>(value: T): T {
+  if (typeof value !== 'string') return value;
+  const trimmed = value.trim();
+  if (trimmed !== '-' && /^[=+\-@]/.test(trimmed)) {
+    return `'${trimmed}` as T;
+  }
+  return value;
+}
+
+/**
  * Generate and download an Excel template file with headers and optional sample data
  */
 export async function downloadExcelTemplate(
@@ -31,11 +44,13 @@ export async function downloadExcelTemplate(
   sampleRows: (string | number)[][] = []
 ): Promise<void> {
   const XLSX = await loadXlsx();
-  const wsData = [headers, ...sampleRows];
+  const safeHeaders = headers.map((h) => sanitizeExcelExportValue(h));
+  const safeRows = sampleRows.map((row) => row.map((cell) => sanitizeExcelExportValue(cell)));
+  const wsData = [safeHeaders, ...safeRows];
   const worksheet = XLSX.utils.aoa_to_sheet(wsData);
 
   // Set column widths
-  worksheet['!cols'] = headers.map((h) => ({ wch: Math.max(h.length + 5, 18) }));
+  worksheet['!cols'] = safeHeaders.map((h) => ({ wch: Math.max(h.length + 5, 18) }));
 
   const workbook = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(workbook, worksheet, 'Template');
@@ -84,14 +99,26 @@ export function sanitizeSheetName(rawName: string, existingNames?: Set<string>):
 }
 
 function buildWorksheet(XLSX: typeof XLSXTypes, data: ExcelSheetData, headers?: string[]): XLSXTypes.WorkSheet {
+  const safeHeaders = headers?.map((h) => sanitizeExcelExportValue(h));
+
   if (Array.isArray(data) && data.length > 0 && Array.isArray(data[0])) {
-    const aoaData = headers ? [headers, ...(data as (string | number | null | undefined)[][])] : data;
+    const safeRows = (data as (string | number | null | undefined)[][]).map((row) =>
+      row.map((cell) => sanitizeExcelExportValue(cell))
+    );
+    const aoaData = safeHeaders ? [safeHeaders, ...safeRows] : safeRows;
     return XLSX.utils.aoa_to_sheet(aoaData as (string | number)[][]);
   }
-  if (Array.isArray(data) && data.length === 0 && headers) {
-    return XLSX.utils.aoa_to_sheet([headers]);
+  if (Array.isArray(data) && data.length === 0 && safeHeaders) {
+    return XLSX.utils.aoa_to_sheet([safeHeaders]);
   }
-  return XLSX.utils.json_to_sheet(data as Record<string, unknown>[], { header: headers });
+  const safeJsonRows = (data as Record<string, unknown>[]).map((row) => {
+    const sanitized: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(row)) {
+      sanitized[k] = sanitizeExcelExportValue(v);
+    }
+    return sanitized;
+  });
+  return XLSX.utils.json_to_sheet(safeJsonRows, { header: safeHeaders });
 }
 
 /**

@@ -3,6 +3,7 @@ import {
   exportMultiSheetToExcel,
   exportToExcel,
   parseExcelFile,
+  sanitizeExcelExportValue,
   sanitizeSheetName,
 } from '@/lib/excel';
 import * as XLSX from 'xlsx';
@@ -188,6 +189,18 @@ describe('excel.ts', () => {
       await expect(exportMultiSheetToExcel('Empty.xlsx', [])).rejects.toThrow(
         'Minimal satu sheet diperlukan untuk ekspor Excel'
       );
+    });
+  });
+
+  describe('sanitizeExcelExportValue', () => {
+    it('neutralizes spreadsheet formula triggers while preserving "-" placeholder and numbers', () => {
+      expect(sanitizeExcelExportValue('=SUM(A1:A2)')).toBe("'=SUM(A1:A2)");
+      expect(sanitizeExcelExportValue('+CMD')).toBe("'+CMD");
+      expect(sanitizeExcelExportValue('-1+1')).toBe("'-1+1");
+      expect(sanitizeExcelExportValue('@foo')).toBe("'@foo");
+      expect(sanitizeExcelExportValue('-')).toBe('-');
+      expect(sanitizeExcelExportValue('Budi Santoso')).toBe('Budi Santoso');
+      expect(sanitizeExcelExportValue(95)).toBe(95);
     });
   });
 });
