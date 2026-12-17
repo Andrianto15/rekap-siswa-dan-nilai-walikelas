@@ -35,9 +35,23 @@ export async function GET() {
       return NextResponse.json({ error: profileError.message }, { status: 400 });
     }
 
-    // Also get email from auth users list
-    const { data: authData } = await supabaseAdmin.auth.admin.listUsers();
-    const userEmailMap = new Map((authData?.users || []).map((u) => [u.id, u.email]));
+    // Paginate auth users so emails remain populated beyond 50 accounts.
+    const userEmailMap = new Map<string, string>();
+    const perPage = 1000;
+    for (let page = 1; page <= 20; page += 1) {
+      const { data: authData, error: authListError } = await supabaseAdmin.auth.admin.listUsers({
+        page,
+        perPage,
+      });
+      if (authListError) {
+        return NextResponse.json({ error: authListError.message }, { status: 500 });
+      }
+      const batch = authData?.users || [];
+      for (const u of batch) {
+        if (u.email) userEmailMap.set(u.id, u.email);
+      }
+      if (batch.length < perPage) break;
+    }
 
     const enrichedProfiles = (profiles || []).map((p) => ({
       ...p,
@@ -83,6 +97,11 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Email, password, and name are required' }, { status: 400 });
     }
 
+    const resolvedRole = role ?? 'guru';
+    if (resolvedRole !== 'admin' && resolvedRole !== 'guru') {
+      return NextResponse.json({ error: 'Role tidak valid (harus admin atau guru)' }, { status: 400 });
+    }
+
     const supabaseAdmin = await createAdminClient();
 
     // Create user in Supabase Auth
@@ -92,7 +111,7 @@ export async function POST(request: Request) {
       email_confirm: true,
       user_metadata: {
         full_name,
-        role: role || 'guru',
+        role: resolvedRole,
       },
     });
 
@@ -106,13 +125,14 @@ export async function POST(request: Request) {
       .upsert({
         id: newAuthUser.user.id,
         full_name,
-        role: role || 'guru',
+        role: resolvedRole,
         updated_at: new Date().toISOString(),
       })
       .select()
       .single();
 
     if (profileError) {
+      await supabaseAdmin.auth.admin.deleteUser(newAuthUser.user.id);
       return NextResponse.json({ error: profileError.message }, { status: 400 });
     }
 

@@ -31,6 +31,10 @@ export async function PUT(
     const body = await request.json();
     const { full_name, role, password } = body;
 
+    if (role !== undefined && role !== 'admin' && role !== 'guru') {
+      return NextResponse.json({ error: 'Role tidak valid (harus admin atau guru)' }, { status: 400 });
+    }
+
     const supabaseAdmin = await createAdminClient();
 
     // Update profile
@@ -65,7 +69,13 @@ export async function PUT(
     }
 
     if (Object.keys(authUpdatePayload).length > 0) {
-      await supabaseAdmin.auth.admin.updateUserById(id, authUpdatePayload);
+      const { error: authError } = await supabaseAdmin.auth.admin.updateUserById(id, authUpdatePayload);
+      if (authError) {
+        return NextResponse.json(
+          { error: authError.message || 'Gagal memperbarui kredensial auth pengguna' },
+          { status: 400 }
+        );
+      }
     }
 
     return NextResponse.json({ user: updatedProfile });

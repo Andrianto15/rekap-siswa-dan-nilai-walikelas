@@ -13,6 +13,7 @@ export interface RawImportRow {
 export interface ExistingSiswaRef {
   id: string;
   nis: string;
+  deleted_at?: string | null;
 }
 
 export interface PartitionResult {
@@ -51,12 +52,18 @@ export const partitionSiswaImport = (
   semesterId: string,
   timestamp: string = new Date().toISOString()
 ): PartitionResult => {
-  const existingMap = new Map(existingRecords.map((s) => [s.nis, s.id]));
+  const existingMap = new Map<string, ExistingSiswaRef>();
+  for (const rec of existingRecords) {
+    const prev = existingMap.get(rec.nis);
+    if (!prev || (prev.deleted_at && !rec.deleted_at)) {
+      existingMap.set(rec.nis, rec);
+    }
+  }
   const toInsert: PartitionResult['toInsert'] = [];
   const toUpdate: PartitionResult['toUpdate'] = [];
 
   for (const row of validRows) {
-    const existingId = existingMap.get(row.nis);
+    const existingId = existingMap.get(row.nis)?.id;
     if (existingId) {
       toUpdate.push({
         id: existingId,

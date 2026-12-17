@@ -444,6 +444,23 @@ describe('Siswa, NISN, & Jenis Kelamin Domain Logic', () => {
 
       expect(formatSiswaSaveError({ message: 'Network error' })).toBe('Network error');
     });
+
+    it('partitionSiswaImport prefers active row over soft-deleted row for the same NIS', () => {
+      const result = partitionSiswaImport(
+        [{ nis: '1001', nama: 'Ahmad Baru' }],
+        [
+          { id: 'deleted-id', nis: '1001', deleted_at: '2026-08-20T00:00:00Z' },
+          { id: 'active-id', nis: '1001', deleted_at: null },
+        ],
+        'k-1',
+        'sem-1',
+        '2026-12-17T07:00:00Z'
+      );
+
+      expect(result.toInsert).toHaveLength(0);
+      expect(result.toUpdate).toHaveLength(1);
+      expect(result.toUpdate[0].id).toBe('active-id');
+    });
   });
 });
 

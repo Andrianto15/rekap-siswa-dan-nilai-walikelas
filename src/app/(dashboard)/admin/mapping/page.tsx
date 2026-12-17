@@ -143,14 +143,16 @@ export default function MappingAdminPage() {
     setSubmittingWali(true);
 
     try {
-      const { data: existing, error: fetchErr } = await supabase
+      const { data: existingRows, error: fetchErr } = await supabase
         .from('guru_kelas')
         .select('id')
         .eq('guru_id', selectedGuruIdWali)
         .eq('semester_id', selectedSemesterId)
-        .maybeSingle();
+        .order('deleted_at', { ascending: true, nullsFirst: true })
+        .limit(1);
 
       if (fetchErr) throw fetchErr;
+      const existing = existingRows?.[0];
 
       let saveError;
       if (existing) {
@@ -216,15 +218,17 @@ export default function MappingAdminPage() {
     setSubmittingMapel(true);
 
     try {
-      const { data: existing, error: fetchErr } = await supabase
+      const { data: existingRows, error: fetchErr } = await supabase
         .from('guru_mapel')
         .select('id')
         .eq('guru_id', selectedGuruIdMapel)
         .eq('mapel_id', selectedMapelId)
         .eq('semester_id', selectedSemesterId)
-        .maybeSingle();
+        .order('deleted_at', { ascending: true, nullsFirst: true })
+        .limit(1);
 
       if (fetchErr) throw fetchErr;
+      const existing = existingRows?.[0];
 
       let saveError;
       if (existing) {

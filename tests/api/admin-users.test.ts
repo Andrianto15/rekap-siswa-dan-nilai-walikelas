@@ -64,6 +64,7 @@ describe('API /api/admin/users', () => {
             },
             error: null,
           }),
+          deleteUser: jest.fn().mockResolvedValue({ data: {}, error: null }),
         },
       },
     };
@@ -116,6 +117,37 @@ describe('API /api/admin/users', () => {
           email: 'guru1@school.test',
         })
       );
+      expect(mockAdminClient.auth.admin.listUsers).toHaveBeenCalledWith({
+        page: 1,
+        perPage: 1000,
+      });
+    });
+
+    it('should paginate auth users beyond 1000 accounts', async () => {
+      const firstPage = Array.from({ length: 1000 }, (_, i) => ({
+        id: `user-${i}`,
+        email: `user${i}@school.test`,
+      }));
+      mockAdminClient.auth.admin.listUsers
+        .mockResolvedValueOnce({ data: { users: firstPage }, error: null })
+        .mockResolvedValueOnce({
+          data: { users: [{ id: 'u1', email: 'page2@school.test' }] },
+          error: null,
+        });
+
+      const response = await GET();
+      const json = await response.json();
+
+      expect(response.status).toBe(200);
+      expect(mockAdminClient.auth.admin.listUsers).toHaveBeenNthCalledWith(1, {
+        page: 1,
+        perPage: 1000,
+      });
+      expect(mockAdminClient.auth.admin.listUsers).toHaveBeenNthCalledWith(2, {
+        page: 2,
+        perPage: 1000,
+      });
+      expect(json.users[0].email).toBe('page2@school.test');
     });
   });
 
@@ -160,6 +192,55 @@ describe('API /api/admin/users', () => {
           password: 'Password123!',
         })
       );
+    });
+
+    it('should return 400 on invalid role without calling createUser', async () => {
+      const req = new Request('http://localhost/api/admin/users', {
+        method: 'POST',
+        body: JSON.stringify({
+          email: 'badrole@school.test',
+          password: 'Password123!',
+          full_name: 'Bad Role',
+          role: 'superadmin',
+        }),
+      });
+
+      const response = await POST(req);
+      const json = await response.json();
+
+      expect(response.status).toBe(400);
+      expect(json.error).toContain('Role tidak valid');
+      expect(mockAdminClient.auth.admin.createUser).not.toHaveBeenCalled();
+    });
+
+    it('should delete orphaned auth user when profile upsert fails', async () => {
+      mockAdminClient.from.mockReturnValue({
+        upsert: jest.fn().mockReturnValue({
+          select: jest.fn().mockReturnValue({
+            single: jest.fn().mockResolvedValue({
+              data: null,
+              error: { message: 'Profile upsert failed' },
+            }),
+          }),
+        }),
+      });
+
+      const req = new Request('http://localhost/api/admin/users', {
+        method: 'POST',
+        body: JSON.stringify({
+          email: 'orphan@school.test',
+          password: 'Password123!',
+          full_name: 'Orphan User',
+          role: 'guru',
+        }),
+      });
+
+      const response = await POST(req);
+      const json = await response.json();
+
+      expect(response.status).toBe(400);
+      expect(json.error).toBe('Profile upsert failed');
+      expect(mockAdminClient.auth.admin.deleteUser).toHaveBeenCalledWith('u2');
     });
   });
 });

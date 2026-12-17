@@ -24,6 +24,7 @@ import { useToast } from '@/components/ui/Toast';
 import { ScanKehadiranModal } from '@/components/kehadiran/ScanKehadiranModal';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
+import { getLocalDateString } from '@/lib/utils';
 import type {
   Siswa,
   Kelas,
@@ -83,7 +84,7 @@ function InputKehadiranContent() {
   const [mode, setMode] = useState<'daily' | 'grid'>('daily');
 
   // Daily Mode States
-  const todayStr = useMemo(() => new Date().toISOString().split('T')[0], []);
+  const todayStr = useMemo(() => getLocalDateString(), []);
   const [selectedDate, setSelectedDate] = useState<string>(todayStr);
   // Map: siswa_id -> 'S' | 'I' | 'A' | 'D' | null (null means Hadir)
   const [dailyStatusMap, setDailyStatusMap] = useState<Record<string, KehadiranStatus | null>>({});

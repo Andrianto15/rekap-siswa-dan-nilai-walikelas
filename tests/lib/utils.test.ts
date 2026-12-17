@@ -1,4 +1,4 @@
-import { cn, formatDate, formatShortDate, formatNumber, sanitizeRedirectPath } from '@/lib/utils';
+import { cn, formatDate, formatShortDate, formatNumber, sanitizeRedirectPath, getLocalDateString } from '@/lib/utils';
 
 describe('utils.ts', () => {
   describe('cn', () => {
@@ -88,6 +88,13 @@ describe('utils.ts', () => {
       expect(sanitizeRedirectPath('')).toBe('/dashboard');
       expect(sanitizeRedirectPath(null)).toBe('/dashboard');
       expect(sanitizeRedirectPath(undefined)).toBe('/dashboard');
+    });
+  });
+
+  describe('getLocalDateString', () => {
+    it('formats local year, month, and day with zero-padding', () => {
+      const morningLocal = new Date(2026, 7, 5, 0, 30); // Aug 5, 2026 00:30 local
+      expect(getLocalDateString(morningLocal)).toBe('2026-08-05');
     });
   });
 });

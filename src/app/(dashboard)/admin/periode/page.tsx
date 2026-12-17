@@ -95,16 +95,8 @@ export default function PeriodeAdminPage() {
     setSubmittingTahun(true);
 
     try {
-      if (isTahunActive) {
-        // Deactivate other tahun ajaran
-        await supabase
-          .from('tahun_ajaran')
-          .update({
-            is_active: false,
-            updated_at: new Date().toISOString(),
-          })
-          .neq('id', editingTahun?.id || '00000000-0000-0000-0000-000000000000');
-      }
+      const nowIso = new Date().toISOString();
+      let savedTahunId = editingTahun?.id;
 
       if (editingTahun) {
         const { error } = await supabase
@@ -112,19 +104,36 @@ export default function PeriodeAdminPage() {
           .update({
             nama: namaTahun,
             is_active: isTahunActive,
-            updated_at: new Date().toISOString(),
+            updated_at: nowIso,
           })
           .eq('id', editingTahun.id);
         if (error) throw error;
-        toastSuccess('Berhasil', 'Tahun ajaran berhasil diperbarui');
       } else {
-        const { error } = await supabase
+        const { data: inserted, error } = await supabase
           .from('tahun_ajaran')
-          .insert({ nama: namaTahun, is_active: isTahunActive });
+          .insert({ nama: namaTahun, is_active: isTahunActive })
+          .select('id')
+          .single();
         if (error) throw error;
-        toastSuccess('Berhasil', 'Tahun ajaran berhasil ditambahkan');
+        savedTahunId = inserted.id;
       }
 
+      if (isTahunActive && savedTahunId) {
+        const { error: deactivateError } = await supabase
+          .from('tahun_ajaran')
+          .update({
+            is_active: false,
+            updated_at: nowIso,
+          })
+          .neq('id', savedTahunId)
+          .is('deleted_at', null);
+        if (deactivateError) throw deactivateError;
+      }
+
+      toastSuccess(
+        'Berhasil',
+        editingTahun ? 'Tahun ajaran berhasil diperbarui' : 'Tahun ajaran berhasil ditambahkan'
+      );
       setIsTahunModalOpen(false);
       fetchPeriodes();
     } catch (err: unknown) {
@@ -169,11 +178,24 @@ export default function PeriodeAdminPage() {
     });
     if (!isConfirmed) return;
     try {
+      const nowIso = new Date().toISOString();
+      const { error: semDeleteErr } = await supabase
+        .from('semester')
+        .update({
+          deleted_at: nowIso,
+          is_active: false,
+          updated_at: nowIso,
+        })
+        .eq('tahun_ajaran_id', tahunId)
+        .is('deleted_at', null);
+      if (semDeleteErr) throw semDeleteErr;
+
       const { error } = await supabase
         .from('tahun_ajaran')
         .update({
-          deleted_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
+          deleted_at: nowIso,
+          is_active: false,
+          updated_at: nowIso,
         })
         .eq('id', tahunId);
       if (error) throw error;
@@ -198,24 +220,30 @@ export default function PeriodeAdminPage() {
     setSubmittingSemester(true);
 
     try {
-      if (isSemesterActive) {
-        // Deactivate all semesters
-        await supabase
+      const nowIso = new Date().toISOString();
+      const { data: inserted, error } = await supabase
+        .from('semester')
+        .insert({
+          tahun_ajaran_id: selectedTahunId,
+          tipe: tipeSemester,
+          is_active: isSemesterActive,
+        })
+        .select('id')
+        .single();
+
+      if (error) throw error;
+
+      if (isSemesterActive && inserted?.id) {
+        const { error: deactivateError } = await supabase
           .from('semester')
           .update({
             is_active: false,
-            updated_at: new Date().toISOString(),
+            updated_at: nowIso,
           })
-          .neq('id', '00000000-0000-0000-0000-000000000000');
+          .neq('id', inserted.id)
+          .is('deleted_at', null);
+        if (deactivateError) throw deactivateError;
       }
-
-      const { error } = await supabase.from('semester').insert({
-        tahun_ajaran_id: selectedTahunId,
-        tipe: tipeSemester,
-        is_active: isSemesterActive,
-      });
-
-      if (error) throw error;
 
       toastSuccess('Berhasil', `Semester ${tipeSemester} berhasil ditambahkan`);
       setIsSemesterModalOpen(false);

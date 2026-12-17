@@ -88,6 +88,44 @@ describe('API /api/admin/users/[id]', () => {
         })
       );
     });
+
+    it('should return 400 when auth credential update fails', async () => {
+      mockAdminClient.auth.admin.updateUserById.mockResolvedValueOnce({
+        data: null,
+        error: { message: 'Password too weak' },
+      });
+
+      const req = new Request('http://localhost/api/admin/users/target-user-1', {
+        method: 'PUT',
+        body: JSON.stringify({
+          full_name: 'Updated Name',
+          password: '123',
+        }),
+      });
+
+      const params = Promise.resolve({ id: 'target-user-1' });
+      const response = await PUT(req, { params });
+      const json = await response.json();
+
+      expect(response.status).toBe(400);
+      expect(json.error).toBe('Password too weak');
+    });
+
+    it('should return 400 when role is invalid', async () => {
+      const req = new Request('http://localhost/api/admin/users/target-user-1', {
+        method: 'PUT',
+        body: JSON.stringify({
+          role: 'owner',
+        }),
+      });
+
+      const params = Promise.resolve({ id: 'target-user-1' });
+      const response = await PUT(req, { params });
+      const json = await response.json();
+
+      expect(response.status).toBe(400);
+      expect(json.error).toContain('Role tidak valid');
+    });
   });
 
   describe('DELETE handler', () => {

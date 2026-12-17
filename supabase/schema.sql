@@ -674,26 +674,26 @@ create policy "Nilai akhir manageable by admin or assigned guru"
 -- ------------------------------------------------------------------------------
 insert into public.tahun_ajaran (nama, is_active)
 values ('2026/2027', true)
-on conflict (nama) do nothing;
+on conflict (nama) where deleted_at is null do nothing;
 
 do $$
 declare
   v_tahun_id uuid;
 begin
-  select id into v_tahun_id from public.tahun_ajaran where nama = '2026/2027' limit 1;
+  select id into v_tahun_id from public.tahun_ajaran where nama = '2026/2027' and deleted_at is null limit 1;
   if v_tahun_id is not null then
     insert into public.semester (tahun_ajaran_id, tipe, is_active)
     values
       (v_tahun_id, 'ganjil', true),
       (v_tahun_id, 'genap', false)
-    on conflict (tahun_ajaran_id, tipe) do nothing;
+    on conflict (tahun_ajaran_id, tipe) where deleted_at is null do nothing;
   end if;
 end $$;
 
 insert into public.kelas (nama)
 values ('7A'), ('7B'), ('8A'), ('8B'), ('9A')
-on conflict (nama) do nothing;
+on conflict (nama) where deleted_at is null do nothing;
 
 insert into public.mapel (nama)
 values ('Matematika'), ('IPA'), ('Bahasa Indonesia'), ('Bahasa Inggris'), ('IPS')
-on conflict (nama) do nothing;
+on conflict (nama) where deleted_at is null do nothing;

@@ -357,15 +357,20 @@ export default function InputNilaiPage() {
       if (nilaiRows.length > 0) {
         const { data: existingNilai, error: fetchNilaiErr } = await supabase
           .from('nilai')
-          .select('id, siswa_id, komponen_nilai_id')
+          .select('id, siswa_id, komponen_nilai_id, deleted_at')
           .in('siswa_id', studentIds)
           .in('komponen_nilai_id', compIds);
 
         if (fetchNilaiErr) throw fetchNilaiErr;
 
-        const existingNilaiMap = new Map(
-          (existingNilai || []).map((n) => [`${n.siswa_id}_${n.komponen_nilai_id}`, n.id])
-        );
+        const existingNilaiMap = new Map<string, { id: string; deleted_at?: string | null }>();
+        for (const rec of existingNilai || []) {
+          const key = `${rec.siswa_id}_${rec.komponen_nilai_id}`;
+          const prev = existingNilaiMap.get(key);
+          if (!prev || (prev.deleted_at && !rec.deleted_at)) {
+            existingNilaiMap.set(key, rec);
+          }
+        }
 
         const nilaiToInsert: {
           siswa_id: string;
@@ -379,7 +384,7 @@ export default function InputNilaiPage() {
 
         nilaiRows.forEach((row) => {
           const key = `${row.siswa_id}_${row.komponen_nilai_id}`;
-          const existingId = existingNilaiMap.get(key);
+          const existingId = existingNilaiMap.get(key)?.id;
           if (existingId) {
             nilaiUpdatePromises.push(
               supabase
@@ -442,14 +447,20 @@ export default function InputNilaiPage() {
       if (nilaiAkhirRows.length > 0) {
         const { data: existingNA, error: fetchNAErr } = await supabase
           .from('nilai_akhir')
-          .select('id, siswa_id')
+          .select('id, siswa_id, deleted_at')
           .in('siswa_id', studentIds)
           .eq('mapel_id', selectedMapelId)
           .eq('semester_id', activeSemester.id);
 
         if (fetchNAErr) throw fetchNAErr;
 
-        const existingNAMap = new Map((existingNA || []).map((na) => [na.siswa_id, na.id]));
+        const existingNAMap = new Map<string, { id: string; deleted_at?: string | null }>();
+        for (const rec of existingNA || []) {
+          const prev = existingNAMap.get(rec.siswa_id);
+          if (!prev || (prev.deleted_at && !rec.deleted_at)) {
+            existingNAMap.set(rec.siswa_id, rec);
+          }
+        }
         const naToInsert: {
           siswa_id: string;
           mapel_id: string;
@@ -463,7 +474,7 @@ export default function InputNilaiPage() {
         const naUpdatePromises: Promise<{ error: unknown }>[] = [];
 
         nilaiAkhirRows.forEach((row) => {
-          const existingId = existingNAMap.get(row.siswa_id);
+          const existingId = existingNAMap.get(row.siswa_id)?.id;
           if (existingId) {
             naUpdatePromises.push(
               supabase

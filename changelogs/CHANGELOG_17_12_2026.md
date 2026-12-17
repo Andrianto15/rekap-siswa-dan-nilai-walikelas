@@ -104,3 +104,22 @@
   - Seluruh 51 test suites lulus (334 tests passed), `tsc --noEmit` 0 error, `npm run lint` 0 error.
 - **PRD**:
   - Memperbarui Bagian 9 `doc/PRD.md` sesuai kebijakan RLS, proteksi login, dan penyimpanan presensi terbaru.
+
+## Versi 0.3.47
+### Perbaikan Bug Harian & Integritas Data (Audit Batch 2: 6–10 & 14)
+- **Tanggal Default Lokal Presensi Harian (`src/lib/utils.ts`, `src/app/(dashboard)/kehadiran/input/page.tsx`)**:
+  - Menambahkan `getLocalDateString` berbasis waktu lokal untuk menggantikan `toISOString().split('T')[0]` agar presensi pagi hari (00:00–06:59 WIB) tidak mundur ke tanggal kemarin.
+- **Perbaikan Seed Partial Unique Index (`supabase/schema.sql`)**:
+  - Menambahkan klausa `where deleted_at is null` pada seluruh `on conflict` seed awal (`tahun_ajaran`, `semester`, `kelas`, `mapel`).
+- **Hardening API Admin Users (`src/app/api/admin/users/route.ts`, `src/app/api/admin/users/[id]/route.ts`)**:
+  - Memaginasi `listUsers` (`perPage: 1000`) pada `GET` agar email user tetap tampil melewati 50 akun.
+  - Memvalidasi `role` (`admin`/`guru`), menghapus Auth user yatim (`deleteUser`) jika upsert profil gagal pada `POST`, dan mengembalikan error `400` jika `updateUserById` gagal pada `PUT`.
+- **Keamanan Aktivasi & Hapus Periode (`src/app/(dashboard)/admin/periode/page.tsx`)**:
+  - Menyimpan tahun ajaran / semester baru terlebih dulu sebelum menonaktifkan periode lain, serta melakukan cascade soft-delete semester anak saat tahun ajaran dihapus.
+- **Resolusi Aman Soft-Delete (`src/lib/siswa.ts`, `src/app/(dashboard)/nilai/input/page.tsx`, `src/app/(dashboard)/admin/mapping/page.tsx`)**:
+  - Memprioritaskan baris aktif (`deleted_at is null`) pada `partitionSiswaImport` dan `handleSaveAllGrades`, serta mengganti `.maybeSingle()` di `admin/mapping` dengan `.order('deleted_at', { ascending: true, nullsFirst: true }).limit(1)`.
+- **Testing & QA**:
+  - Memperbarui unit test di `tests/lib/utils.test.ts`, `tests/supabase/rls-security-schema.test.ts`, `tests/api/admin-users.test.ts`, `tests/api/admin-users-id.test.ts`, dan `tests/lib/siswa.test.ts`.
+  - Seluruh 51 test suites lulus (342 tests passed), `tsc --noEmit` 0 error, `npm run lint` 0 error.
+- **PRD**:
+  - Memperbarui Bagian 9 `doc/PRD.md` sesuai perbaikan integritas data dan API Batch 2.

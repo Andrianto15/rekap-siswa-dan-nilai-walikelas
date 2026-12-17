@@ -179,5 +179,13 @@ describe('Database Security Schema & Migration (SEC-01 to SEC-04)', () => {
         expect(sql).toMatch(/kn\.deleted_at is null/i);
       }
     });
+
+    it('targets partial unique indexes with where deleted_at is null in schema.sql seed inserts', () => {
+      const schemaContent = fs.readFileSync(schemaPath, 'utf-8');
+      expect(schemaContent).toMatch(/on conflict \(nama\) where deleted_at is null do nothing/i);
+      expect(schemaContent).toMatch(
+        /on conflict \(tahun_ajaran_id, tipe\) where deleted_at is null do nothing/i
+      );
+    });
   });
 });
