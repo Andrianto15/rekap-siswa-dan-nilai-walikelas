@@ -10,6 +10,10 @@ import {
   isSomeSiswaSelected,
   resolveDefaultKelasId,
   buildKelasFilterOptions,
+  buildModalKelasOptions,
+  findDuplicateActiveNis,
+  findImportNisConflicts,
+  formatSiswaSaveError,
   filterSiswaGlobal,
 } from '@/lib/siswa';
 import * as XLSX from 'xlsx';
@@ -371,6 +375,74 @@ describe('Siswa, NISN, & Jenis Kelamin Domain Logic', () => {
       expect(filterSiswaGlobal(allStudents, '2002').map((s) => s.id)).toEqual(['s-2']);
       expect(filterSiswaGlobal(allStudents, '001234').map((s) => s.id)).toEqual(['s-1']);
       expect(filterSiswaGlobal(allStudents, 'citra').map((s) => s.id)).toEqual(['s-2', 's-3']);
+    });
+  });
+
+  describe('Edit Kelas & Validasi NIS Aktif Tunggal', () => {
+    const mockKelasList: Kelas[] = [
+      { id: 'k-1', nama: 'X AKL 1', created_at: '2026-08-23T00:00:00Z' },
+      { id: 'k-2', nama: 'X APAT', created_at: '2026-08-23T00:00:00Z' },
+    ];
+
+    it('buildModalKelasOptions returns all classes for admin and only assigned class for non-admin', () => {
+      expect(buildModalKelasOptions(mockKelasList, 'k-1', true)).toEqual([
+        { value: 'k-1', label: 'X AKL 1' },
+        { value: 'k-2', label: 'X APAT' },
+      ]);
+
+      expect(buildModalKelasOptions(mockKelasList, 'k-2', false)).toEqual([
+        { value: 'k-2', label: 'X APAT' },
+      ]);
+    });
+
+    it('findDuplicateActiveNis detects duplicate NIS in same or different class', () => {
+      const activeStudents = [
+        { id: 's-1', nis: '1001', nama: 'Ahmad', kelas_id: 'k-1' },
+        { id: 's-2', nis: '1002', nama: 'Bunga', kelas_id: 'k-2' },
+      ];
+
+      // Tambah baru dengan NIS yang sudah aktif di kelas berbeda
+      expect(findDuplicateActiveNis(' 1002 ', activeStudents)).toEqual(activeStudents[1]);
+
+      // Edit siswa s-1 tanpa ubah NIS (tetap valid, tidak bentrok dengan diri sendiri)
+      expect(findDuplicateActiveNis('1001', activeStudents, 's-1')).toBeNull();
+
+      // Edit siswa s-1 memakai NIS milik s-2 di kelas lain -> ditolak
+      expect(findDuplicateActiveNis('1002', activeStudents, 's-1')).toEqual(activeStudents[1]);
+
+      // NIS baru yang belum dipakai -> null
+      expect(findDuplicateActiveNis('9999', activeStudents)).toBeNull();
+    });
+
+    it('findImportNisConflicts detects duplicate NIS in file and active NIS in other class', () => {
+      const rows = [
+        { nis: '1001', nama: 'Ahmad' },
+        { nis: '1002', nama: 'Bunga' },
+        { nis: '1001', nama: 'Ahmad Duplikat' },
+        { nis: '1003', nama: 'Citra Eks' },
+      ];
+      const existing = [
+        { id: 's-1', nis: '1001', nama: 'Ahmad', kelas_id: 'k-1', deleted_at: null },
+        { id: 's-2', nis: '1002', nama: 'Bunga', kelas_id: 'k-2', deleted_at: null },
+        { id: 's-3', nis: '1003', nama: 'Citra', kelas_id: 'k-2', deleted_at: '2026-08-24T00:00:00Z' },
+      ];
+
+      const conflicts = findImportNisConflicts(rows, existing, 'k-1');
+      expect(conflicts.duplicateInFile).toEqual(['1001']);
+      expect(conflicts.activeInOtherClass).toEqual([
+        { nis: '1002', nama: 'Bunga', kelas_id: 'k-2' },
+      ]);
+    });
+
+    it('formatSiswaSaveError formats Postgres 23505 unique NIS violation cleanly', () => {
+      expect(
+        formatSiswaSaveError({
+          code: '23505',
+          message: 'duplicate key value violates unique constraint "uq_siswa_nis_semester"',
+        })
+      ).toBe('NIS sudah digunakan oleh siswa aktif lain di semester ini (di kelas yang sama atau kelas berbeda).');
+
+      expect(formatSiswaSaveError({ message: 'Network error' })).toBe('Network error');
     });
   });
 });

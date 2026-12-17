@@ -137,6 +137,86 @@ export const buildKelasFilterOptions = (
     .map((k) => ({ value: k.id, label: k.nama }));
 };
 
+export const buildModalKelasOptions = (
+  kelasList: Kelas[],
+  assignedKelasId: string,
+  isAdmin: boolean
+): { value: string; label: string }[] => {
+  const source = isAdmin ? kelasList : kelasList.filter((k) => k.id === assignedKelasId);
+  return source.map((k) => ({ value: k.id, label: k.nama }));
+};
+
+export interface ActiveSiswaNisRef {
+  id: string;
+  nis: string;
+  nama: string;
+  kelas_id: string;
+}
+
+export const findDuplicateActiveNis = (
+  nis: string,
+  activeRecords: ActiveSiswaNisRef[],
+  excludeSiswaId?: string
+): ActiveSiswaNisRef | null => {
+  const normalizedNis = nis.trim();
+  if (!normalizedNis) return null;
+  return (
+    activeRecords.find((r) => r.nis.trim() === normalizedNis && r.id !== excludeSiswaId) || null
+  );
+};
+
+export interface ImportSiswaExistingRef {
+  id: string;
+  nis: string;
+  nama?: string;
+  kelas_id?: string;
+  deleted_at?: string | null;
+}
+
+export const findImportNisConflicts = (
+  rows: RawImportRow[],
+  existingRecords: ImportSiswaExistingRef[],
+  targetKelasId: string
+): {
+  duplicateInFile: string[];
+  activeInOtherClass: { nis: string; nama?: string; kelas_id: string }[];
+} => {
+  const seen = new Set<string>();
+  const duplicateSet = new Set<string>();
+  for (const row of rows) {
+    const normalized = row.nis.trim();
+    if (!normalized) continue;
+    if (seen.has(normalized)) {
+      duplicateSet.add(normalized);
+    } else {
+      seen.add(normalized);
+    }
+  }
+
+  const activeInOtherClass: { nis: string; nama?: string; kelas_id: string }[] = [];
+  for (const rec of existingRecords) {
+    if (!rec.deleted_at && rec.kelas_id && rec.kelas_id !== targetKelasId && seen.has(rec.nis.trim())) {
+      activeInOtherClass.push({
+        nis: rec.nis.trim(),
+        nama: rec.nama,
+        kelas_id: rec.kelas_id,
+      });
+    }
+  }
+
+  return {
+    duplicateInFile: Array.from(duplicateSet),
+    activeInOtherClass,
+  };
+};
+
+export const formatSiswaSaveError = (error: { code?: string; message?: string }): string => {
+  if (error.code === '23505' || error.message?.includes('uq_siswa_nis_semester')) {
+    return 'NIS sudah digunakan oleh siswa aktif lain di semester ini (di kelas yang sama atau kelas berbeda).';
+  }
+  return error.message || 'Terjadi kesalahan saat menyimpan data siswa.';
+};
+
 export const filterSiswaGlobal = (siswaList: Siswa[], searchQuery: string): Siswa[] => {
   const q = searchQuery.toLowerCase().trim();
   if (!q) return siswaList;

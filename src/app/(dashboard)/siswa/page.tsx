@@ -35,6 +35,10 @@ import {
   isSomeSiswaSelected,
   resolveDefaultKelasId,
   buildKelasFilterOptions,
+  buildModalKelasOptions,
+  findDuplicateActiveNis,
+  findImportNisConflicts,
+  formatSiswaSaveError,
   filterSiswaGlobal,
 } from '@/lib/siswa';
 import type { Siswa, Kelas, Semester, GuruKelas, JenisKelamin } from '@/lib/types';
@@ -90,6 +94,7 @@ export default function SiswaPage() {
   const [nisn, setNisn] = useState('');
   const [nama, setNama] = useState('');
   const [jenisKelamin, setJenisKelamin] = useState<JenisKelamin | ''>('');
+  const [modalKelasId, setModalKelasId] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   // Modal: Import Excel
@@ -207,6 +212,11 @@ export default function SiswaPage() {
     [isAdmin, kelasList, assignedKelasId, selectedKelasId]
   );
 
+  const modalKelasOptions = useMemo(
+    () => buildModalKelasOptions(kelasList, assignedKelasId || selectedKelasId, isAdmin),
+    [isAdmin, kelasList, assignedKelasId, selectedKelasId]
+  );
+
   // Filtered students by search query
   const filteredSiswa = useMemo(
     () => filterSiswaGlobal(siswaList, searchQuery),
@@ -242,12 +252,14 @@ export default function SiswaPage() {
       setNisn(siswa.nisn || '');
       setNama(siswa.nama);
       setJenisKelamin(siswa.jenis_kelamin || '');
+      setModalKelasId(siswa.kelas_id);
     } else {
       setEditingSiswa(null);
       setNis('');
       setNisn('');
       setNama('');
       setJenisKelamin('');
+      setModalKelasId(selectedKelasId);
     }
     setIsModalOpen(true);
   };
@@ -255,18 +267,40 @@ export default function SiswaPage() {
   // Submit add / edit single student
   const handleSaveSiswa = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!nis.trim() || !nama.trim() || !selectedKelasId || !activeSemester) return;
+    const trimmedNis = nis.trim();
+    const targetKelasId = isAdmin ? (modalKelasId || selectedKelasId) : (assignedKelasId || selectedKelasId);
+    if (!trimmedNis || !nama.trim() || !targetKelasId || targetKelasId === ALL_KELAS_OPTION || !activeSemester) return;
     setSubmitting(true);
 
     try {
+      const { data: activeWithSameNis, error: checkErr } = await supabase
+        .from('siswa')
+        .select('id, nis, nama, kelas_id')
+        .eq('semester_id', activeSemester.id)
+        .eq('nis', trimmedNis)
+        .is('deleted_at', null);
+
+      if (checkErr) throw checkErr;
+
+      const duplicate = findDuplicateActiveNis(trimmedNis, activeWithSameNis || [], editingSiswa?.id);
+      if (duplicate) {
+        const dupKelasNama = kelasNameById.get(duplicate.kelas_id) || 'kelas lain';
+        toastError(
+          'NIS Sudah Digunakan',
+          `NIS "${trimmedNis}" sudah aktif digunakan oleh ${duplicate.nama} di kelas ${dupKelasNama}.`
+        );
+        return;
+      }
+
       if (editingSiswa) {
         const { error } = await supabase
           .from('siswa')
           .update({
-            nis: nis.trim(),
+            nis: trimmedNis,
             nisn: nisn.trim() || null,
             nama: nama.trim(),
             jenis_kelamin: jenisKelamin || null,
+            kelas_id: targetKelasId,
             updated_at: new Date().toISOString(),
           })
           .eq('id', editingSiswa.id);
@@ -275,11 +309,11 @@ export default function SiswaPage() {
         toastSuccess('Berhasil', 'Data siswa berhasil diperbarui');
       } else {
         const { error } = await supabase.from('siswa').insert({
-          nis: nis.trim(),
+          nis: trimmedNis,
           nisn: nisn.trim() || null,
           nama: nama.trim(),
           jenis_kelamin: jenisKelamin || null,
-          kelas_id: selectedKelasId,
+          kelas_id: targetKelasId,
           semester_id: activeSemester.id,
         });
 
@@ -290,7 +324,7 @@ export default function SiswaPage() {
       setIsModalOpen(false);
       fetchSiswa();
     } catch (err: unknown) {
-      toastError('Gagal Menyimpan', (err as Error).message);
+      toastError('Gagal Menyimpan', formatSiswaSaveError(err as { code?: string; message?: string }));
     } finally {
       setSubmitting(false);
     }
@@ -480,19 +514,44 @@ export default function SiswaPage() {
 
     setImporting(true);
     try {
-      const nisList = validRows.map((r) => r.nis);
+      const normalizedRows = validRows.map((r) => ({ ...r, nis: r.nis.trim() }));
+      const nisList = normalizedRows.map((r) => r.nis);
 
-      // Fetch existing records (including soft-deleted) to determine insert vs update
+      // Fetch existing records (including soft-deleted) to validate active NIS conflicts & insert vs update
       const { data: existingRecords, error: fetchErr } = await supabase
         .from('siswa')
-        .select('id, nis')
+        .select('id, nis, nama, kelas_id, deleted_at')
         .eq('semester_id', activeSemester.id)
         .in('nis', nisList);
 
       if (fetchErr) throw fetchErr;
 
+      const { duplicateInFile, activeInOtherClass } = findImportNisConflicts(
+        normalizedRows,
+        existingRecords || [],
+        selectedKelasId
+      );
+
+      if (duplicateInFile.length > 0) {
+        toastError(
+          'Duplikat NIS di File Excel',
+          `Terdapat NIS ganda di file Excel: ${duplicateInFile.slice(0, 5).join(', ')}.`
+        );
+        return;
+      }
+
+      if (activeInOtherClass.length > 0) {
+        const firstConflict = activeInOtherClass[0];
+        const conflictKelas = kelasNameById.get(firstConflict.kelas_id) || 'kelas lain';
+        toastError(
+          'NIS Aktif di Kelas Lain',
+          `NIS "${firstConflict.nis}" (${firstConflict.nama || 'siswa'}) sudah aktif di ${conflictKelas}. Gunakan Edit Siswa untuk memindahkan kelas.`
+        );
+        return;
+      }
+
       const { toInsert, toUpdate } = partitionSiswaImport(
-        validRows,
+        normalizedRows,
         existingRecords || [],
         selectedKelasId,
         activeSemester.id
@@ -531,7 +590,7 @@ export default function SiswaPage() {
       setParsedList([]);
       fetchSiswa();
     } catch (err: unknown) {
-      toastError('Gagal Mengimpor Data', (err as Error).message);
+      toastError('Gagal Mengimpor Data', formatSiswaSaveError(err as { code?: string; message?: string }));
     } finally {
       setImporting(false);
     }
@@ -828,6 +887,20 @@ export default function SiswaPage() {
               { value: 'P', label: 'Perempuan (P)' },
             ]}
             helperText="Opsional (L / P)."
+          />
+
+          <Select
+            label="Kelas"
+            value={modalKelasId}
+            onChange={(e) => setModalKelasId(e.target.value)}
+            options={modalKelasOptions}
+            disabled={!isAdmin}
+            required
+            helperText={
+              isAdmin
+                ? 'Pilih kelas siswa (dapat diubah untuk memindahkan kelas).'
+                : 'Kelas mengikuti kelas binaan Anda.'
+            }
           />
 
           <div className="flex justify-end gap-2 pt-4">

@@ -107,9 +107,9 @@ Aplikasi web **mobile-first** untuk guru wali kelas dalam mengelola **rekap keha
 | Fitur | Deskripsi |
 |-------|-----------|
 | Daftar siswa | List siswa dengan kolom Checkbox, No, NISN, NIS, Nama, Kelas, L/P, dan Aksi. Default awal menampilkan kelas `X APAT` (admin) atau kelas binaan (wali kelas); admin memiliki opsi filter `Semua Kelas` serta pencarian global lintas seluruh kelas berdasarkan Nama, NIS, atau NISN |
-| Tambah siswa | Form input satu per satu (NIS, NISN opsional, Nama Lengkap, Jenis Kelamin L/P) |
-| Upload Excel | Upload file `.xlsx` untuk bulk import (kolom NISN, NIS, Nama Lengkap, L/P) dengan indikator parameter kelas & semester tujuan impor |
-| Edit / Hapus | Edit data, hapus siswa satu per satu, bulk delete terpilih via checkbox, atau hapus seluruh siswa di kelas aktif (soft delete) |
+| Tambah siswa | Form input satu per satu (NIS, NISN opsional, Nama Lengkap, Jenis Kelamin L/P, Kelas) dengan validasi NIS aktif tunggal per semester agar tidak ada 2 siswa aktif bersamaan di kelas yang sama maupun berbeda |
+| Upload Excel | Upload file `.xlsx` untuk bulk import (kolom NISN, NIS, Nama Lengkap, L/P) dengan indikator parameter kelas & semester tujuan impor serta deteksi duplikat NIS di file dan konflik NIS aktif di kelas lain |
+| Edit / Hapus | Edit data siswa termasuk pindah kelas langsung dari modal edit (khusus Admin; Wali Kelas terkunci di kelas binaannya sesuai RLS) dengan validasi NIS aktif tunggal, hapus siswa satu per satu, bulk delete terpilih via checkbox, atau hapus seluruh siswa di kelas aktif (soft delete) |
 
 ### 4.6 Menu Admin
 
@@ -161,7 +161,7 @@ Aplikasi web **mobile-first** untuk guru wali kelas dalam mengelola **rekap keha
   - `tests/api/kehadiran-scan-ocr.test.ts`: Verifikasi endpoint `POST /api/kehadiran/scan-ocr` (auth `401`, validasi `400`, isolasi wali kelas `403`, missing `GEMINI_API_KEY` `503`, kuota penuh `429 QUOTA_EXCEEDED`, sukses `200` untuk Admin & Wali Kelas).
   - `tests/components/kehadiran-keseluruhan.test.tsx`: Verifikasi halaman rekap `/kehadiran` dan form input `/kehadiran/input?type=keseluruhan` (lock kelas Wali Kelas, abaikan tampering `kelasId` URL, empty state guru tanpa kelas, input angka S/I/A/D dengan target sentuh 44px, live total, dan persistensi ke `kehadiran_keseluruhan`).
   - `tests/components/scan-kehadiran-modal.test.tsx`: Verifikasi tombol `Scan Rekap` pada mode `Kehadiran Keseluruhan`, dual-mode switcher (`Gemini Vision` & `OCR Browser (Lokal)`), penguncian kelas wali kelas, fallback 1-klik ke OCR Browser saat kuota Gemini habis (`429`), preview & edit angka `S/I/A`, filter `Semua Siswa`/`Ada Absen`, serta simpan ke `kehadiran_keseluruhan` dengan preservasi `dispen`.
-  - `tests/lib/siswa.test.ts`: Validasi struktur data Siswa (NIS, NISN, Jenis Kelamin L/P), format template Excel impor, parsing Excel file dengan NISN & L/P, algoritma pencarian/filter siswa global (`filterSiswaGlobal`), resolusi kelas default `X APAT` (`resolveDefaultKelasId`), opsi filter kelas berbasis role (`buildKelasFilterOptions`), partisi aman operasi import (`partitionSiswaImport`), serta helper seleksi bulk delete (`toggleSiswaSelection`, `toggleAllSiswaSelection`, `isAllSiswaSelected`, `isSomeSiswaSelected`).
+  - `tests/lib/siswa.test.ts`: Validasi struktur data Siswa (NIS, NISN, Jenis Kelamin L/P), format template Excel impor, parsing Excel file dengan NISN & L/P, algoritma pencarian/filter siswa global (`filterSiswaGlobal`), resolusi kelas default `X APAT` (`resolveDefaultKelasId`), opsi filter & modal kelas berbasis role (`buildKelasFilterOptions`, `buildModalKelasOptions`), validasi NIS aktif tunggal (`findDuplicateActiveNis`, `findImportNisConflicts`, `formatSiswaSaveError`), partisi aman operasi import (`partitionSiswaImport`), serta helper seleksi bulk delete (`toggleSiswaSelection`, `toggleAllSiswaSelection`, `isAllSiswaSelected`, `isSomeSiswaSelected`).
   - `tests/lib/kehadiran.test.ts`: Validasi agregasi presensi ketidakhadiran (S, I, A, D), total ketidakhadiran, siklus transisi status grid bulanan, filtering penyimpanan absence-only, format kolom ekspor Excel, serta deteksi perubahan status (dirty state checking).
   - `tests/lib/utils.test.ts`: Utility formatting (`formatDate`, `formatShortDate`, `formatNumber`) & `cn`.
   - `tests/lib/excel.test.ts`: Template download, Excel export, and Excel file parser (`parseExcelFile`).

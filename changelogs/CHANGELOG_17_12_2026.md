@@ -29,3 +29,19 @@
   - Menambahkan unit test di `tests/lib/excel.test.ts`, `tests/lib/rekap-nilai-export.test.ts`, dan `tests/app/nilai.test.tsx`.
 - **PRD**:
   - Memperbarui `doc/PRD.md` dengan spesifikasi ekspor Excel 2 opsi pada Rekap Nilai & Ranking.
+
+## Versi 0.3.43
+### Edit Kelas Siswa & Validasi NIS Aktif Tunggal (`/siswa`)
+- **Domain Helper & Validasi (`src/lib/siswa.ts`)**:
+  - Menambahkan `buildModalKelasOptions` untuk menampilkan seluruh kelas bagi Admin dan hanya kelas binaan bagi Wali Kelas.
+  - Menambahkan `findDuplicateActiveNis` untuk mencegah dua siswa aktif memiliki NIS yang sama dalam satu semester (baik di kelas yang sama maupun berbeda).
+  - Menambahkan `findImportNisConflicts` untuk mendeteksi duplikat NIS di dalam file Excel maupun konflik dengan siswa aktif di kelas lain saat impor.
+  - Menambahkan `formatSiswaSaveError` untuk memetakan error unique constraint Postgres (`23505` / `uq_siswa_nis_semester`) menjadi pesan yang mudah dipahami.
+- **Halaman Kelola Data Siswa (`src/app/(dashboard)/siswa/page.tsx`)**:
+  - Menambahkan dropdown `Select` **Kelas** pada modal Tambah/Edit Siswa sehingga Admin dapat memindahkan kelas siswa langsung tanpa hapus-lalu-tambah, sementara Wali Kelas tetap terkunci pada kelas binaannya sesuai RLS.
+  - Menambahkan pre-check NIS aktif dan penanganan error `23505` pada `handleSaveSiswa` serta validasi konflik NIS pada `handleImportExcel`.
+  - Opsi tambah dan hapus (satuan, terpilih, hapus semua) tetap berfungsi penuh.
+- **Testing & QA**:
+  - Menambahkan unit test di `tests/lib/siswa.test.ts` (47 test suites, 308 tests passed) dan typecheck TypeScript (`tsc --noEmit`) tanpa error.
+- **PRD**:
+  - Memperbarui `doc/PRD.md` pada bagian Menu Siswa dan cakupan unit test `tests/lib/siswa.test.ts`.
