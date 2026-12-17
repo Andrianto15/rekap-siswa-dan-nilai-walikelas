@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useEffect, useState, useCallback, useMemo } from 'react';
+import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import {
   GraduationCap,
   Download,
+  ChevronDown,
   Plus,
   Trophy,
   Award,
@@ -20,7 +21,12 @@ import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell, TableEmp
 import { useToast } from '@/components/ui/Toast';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
-import { exportToExcel } from '@/lib/excel';
+import { exportMultiSheetToExcel, exportToExcel } from '@/lib/excel';
+import {
+  buildRekapNilaiList,
+  buildRekapNilaiSheetData,
+  getPredikatInfo,
+} from '@/lib/rekap-nilai-export';
 import { formatNumber } from '@/lib/utils';
 import type { Siswa, Kelas, Mapel, Semester, KomponenNilai, Nilai, NilaiAkhir, Kehadiran, GuruKelas, GuruMapel, RekapNilaiSiswa } from '@/lib/types';
 
@@ -46,6 +52,27 @@ export default function RekapNilaiPage() {
 
   // Sorting mode: 'ranking' (highest final score first) or 'alphabetical' (by name)
   const [sortMode, setSortMode] = useState<'ranking' | 'alphabetical'>('ranking');
+  const [exportMenuOpen, setExportMenuOpen] = useState(false);
+  const [exportingAll, setExportingAll] = useState(false);
+  const exportMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!exportMenuOpen) return;
+    const handleOutsideClick = (e: MouseEvent) => {
+      if (exportMenuRef.current && !exportMenuRef.current.contains(e.target as Node)) {
+        setExportMenuOpen(false);
+      }
+    };
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setExportMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, [exportMenuOpen]);
 
   // 1. Initial metadata
   const initData = useCallback(async () => {
@@ -219,69 +246,18 @@ export default function RekapNilaiPage() {
   }, [selectedKelasId, selectedMapelId, activeSemester, fetchGradingRecords]);
 
   // Aggregate and rank data with subject attendance
-  const rankedData: RekapNilaiSiswa[] = useMemo(() => {
-    const rawList: RekapNilaiSiswa[] = siswaList.map((siswa) => {
-      // Map component scores
-      const nilaiKomponen: Record<string, number | null> = {};
-      let totalComp = 0;
-      let compCount = 0;
-
-      komponenList.forEach((comp) => {
-        const record = nilaiList.find(
-          (n) => n.siswa_id === siswa.id && n.komponen_nilai_id === comp.id
-        );
-        if (record && typeof record.nilai === 'number') {
-          nilaiKomponen[comp.id] = record.nilai;
-          totalComp += record.nilai;
-          compCount += 1;
-        } else {
-          nilaiKomponen[comp.id] = null;
-        }
-      });
-
-      const calculatedAvg = compCount > 0 ? parseFloat((totalComp / compCount).toFixed(1)) : 0;
-      const finalScoreRecord = nilaiAkhirList.find((na) => na.siswa_id === siswa.id);
-      const nilaiAkhir =
-        finalScoreRecord && typeof finalScoreRecord.nilai_akhir === 'number'
-          ? finalScoreRecord.nilai_akhir
-          : calculatedAvg;
-
-      // Calculate subject attendance
-      const studentAtt = attendanceRecords.filter((r) => r.siswa_id === siswa.id);
-      const sakit = studentAtt.filter((r) => r.status === 'S').length;
-      const izin = studentAtt.filter((r) => r.status === 'I').length;
-      const alpa = studentAtt.filter((r) => r.status === 'A').length;
-      const dispen = studentAtt.filter((r) => r.status === 'D').length;
-      const totalAbsen = sakit + izin + alpa + dispen;
-
-      return {
-        siswa,
-        nilaiKomponen,
-        rataRata: calculatedAvg,
-        nilaiAkhir,
-        kehadiranMapel: {
-          sakit,
-          izin,
-          alpa,
-          dispen,
-          totalAbsen,
-        },
-      };
-    });
-
-    // Compute ranking based on nilaiAkhir descending
-    const sortedForRanking = [...rawList].sort((a, b) => b.nilaiAkhir - a.nilaiAkhir);
-    const rankedWithPositions = sortedForRanking.map((item, idx) => ({
-      ...item,
-      ranking: item.nilaiAkhir > 0 ? idx + 1 : undefined,
-    }));
-
-    if (sortMode === 'alphabetical') {
-      return [...rankedWithPositions].sort((a, b) => a.siswa.nama.localeCompare(b.siswa.nama));
-    }
-
-    return rankedWithPositions;
-  }, [siswaList, komponenList, nilaiList, nilaiAkhirList, attendanceRecords, sortMode]);
+  const rankedData: RekapNilaiSiswa[] = useMemo(
+    () =>
+      buildRekapNilaiList({
+        siswaList,
+        komponenList,
+        nilaiList,
+        nilaiAkhirList,
+        attendanceRecords,
+        sortMode,
+      }),
+    [siswaList, komponenList, nilaiList, nilaiAkhirList, attendanceRecords, sortMode]
+  );
 
   // Statistics summaries
   const validScores = useMemo(
@@ -305,71 +281,139 @@ export default function RekapNilaiPage() {
     return Math.min(...validScores);
   }, [validScores]);
 
-  // Predicate letter helper
-  const getPredikat = (score: number): { label: string; variant: 'success' | 'info' | 'warning' | 'danger' } => {
-    if (score >= 85) return { label: 'A (Sangat Baik)', variant: 'success' };
-    if (score >= 75) return { label: 'B (Baik)', variant: 'info' };
-    if (score >= 65) return { label: 'C (Cukup)', variant: 'warning' };
-    return { label: 'D (Kurang)', variant: 'danger' };
-  };
+  const getPredikat = getPredikatInfo;
 
-  // Export to Excel (T-042)
-  const handleExportExcel = () => {
+  const currentKelasName = kelasList.find((k) => k.id === selectedKelasId)?.nama || 'Kelas';
+  const currentMapelName = mapelList.find((m) => m.id === selectedMapelId)?.nama || 'Mapel';
+
+  // Export single class to Excel (T-042)
+  const handleExportCurrentClassExcel = () => {
+    setExportMenuOpen(false);
     if (!rankedData.length) {
       toastError('Tidak Ada Data', 'Tidak ada data nilai untuk diekspor.');
       return;
     }
 
-    const currentKelas = kelasList.find((k) => k.id === selectedKelasId)?.nama || 'Kelas';
-    const currentMapel = mapelList.find((m) => m.id === selectedMapelId)?.nama || 'Mapel';
-
-    const compHeaders = komponenList.map((c) => c.nama);
-    const headers = [
-      'Peringkat',
-      'NISN',
-      'NIS',
-      'Nama Siswa',
-      ...compHeaders,
-      'Rata-Rata',
-      'Nilai Akhir',
-      'Predikat',
-      'Sakit (S)',
-      'Izin (I)',
-      'Alpa (A)',
-      'Dispen (D)',
-      'Total Absen Mapel',
-    ];
-
-    const rows = rankedData.map((item) => {
-      const compScores = komponenList.map((c) => item.nilaiKomponen[c.id] ?? '-');
-      const predikat = item.nilaiAkhir > 0 ? getPredikat(item.nilaiAkhir).label : '-';
-      const att = item.kehadiranMapel;
-
-      return [
-        item.ranking || '-',
-        item.siswa.nisn || '-',
-        item.siswa.nis,
-        item.siswa.nama,
-        ...compScores,
-        item.rataRata > 0 ? item.rataRata : '-',
-        item.nilaiAkhir > 0 ? item.nilaiAkhir : '-',
-        predikat,
-        att ? att.sakit : 0,
-        att ? att.izin : 0,
-        att ? att.alpa : 0,
-        att ? att.dispen : 0,
-        att ? att.totalAbsen : 0,
-      ];
-    });
+    const { headers, rows } = buildRekapNilaiSheetData(rankedData, komponenList);
 
     exportToExcel(
-      `Rekap_Nilai_${currentKelas}_${currentMapel}.xlsx`,
-      'Rekap Nilai',
+      `Rekap_Nilai_${currentKelasName}_${currentMapelName}.xlsx`,
+      currentKelasName,
       rows,
       headers
     );
 
     toastSuccess('Ekspor Berhasil', 'File rekap nilai berhasil diunduh.');
+  };
+
+  // Export all classes into 1 multi-sheet Excel workbook
+  const handleExportAllClassesExcel = async () => {
+    setExportMenuOpen(false);
+    if (!activeSemester || !selectedMapelId || !kelasList.length) {
+      toastError('Tidak Ada Data', 'Kelas atau mata pelajaran belum tersedia.');
+      return;
+    }
+
+    setExportingAll(true);
+    try {
+      const kelasIds = kelasList.map((k) => k.id);
+
+      const { data: allStudents, error: sError } = await supabase
+        .from('siswa')
+        .select('*')
+        .eq('semester_id', activeSemester.id)
+        .in('kelas_id', kelasIds)
+        .is('deleted_at', null)
+        .order('nama', { ascending: true });
+
+      if (sError) throw sError;
+      const students = (allStudents || []) as Siswa[];
+
+      if (!students.length) {
+        toastError('Tidak Ada Data', 'Tidak ada data siswa di seluruh kelas untuk diekspor.');
+        return;
+      }
+
+      const allStudentIds = students.map((s) => s.id);
+      const komponenIds = komponenList.map((k) => k.id);
+
+      const [nilaiRes, nilaiAkhirRes, attRes] = await Promise.all([
+        komponenIds.length > 0
+          ? supabase
+              .from('nilai')
+              .select('*')
+              .eq('semester_id', activeSemester.id)
+              .in('komponen_nilai_id', komponenIds)
+              .in('siswa_id', allStudentIds)
+              .is('deleted_at', null)
+          : Promise.resolve({ data: [], error: null }),
+        supabase
+          .from('nilai_akhir')
+          .select('*')
+          .eq('mapel_id', selectedMapelId)
+          .eq('semester_id', activeSemester.id)
+          .in('siswa_id', allStudentIds)
+          .is('deleted_at', null),
+        supabase
+          .from('kehadiran')
+          .select('*')
+          .eq('semester_id', activeSemester.id)
+          .eq('mapel_id', selectedMapelId)
+          .in('siswa_id', allStudentIds)
+          .is('deleted_at', null),
+      ]);
+
+      if (nilaiRes.error) throw nilaiRes.error;
+      if (nilaiAkhirRes.error) throw nilaiAkhirRes.error;
+      if (attRes.error) throw attRes.error;
+
+      const allNilai = (nilaiRes.data || []) as unknown as Nilai[];
+      const allNilaiAkhir = (nilaiAkhirRes.data || []) as unknown as NilaiAkhir[];
+      const allAttendance = (attRes.data || []) as unknown as Kehadiran[];
+
+      const sheets = kelasList
+        .map((kelas) => {
+          const classStudents = students.filter((s) => s.kelas_id === kelas.id);
+          if (!classStudents.length) return null;
+
+          const classStudentIds = new Set(classStudents.map((s) => s.id));
+          const classRanked = buildRekapNilaiList({
+            siswaList: classStudents,
+            komponenList,
+            nilaiList: allNilai.filter((n) => classStudentIds.has(n.siswa_id)),
+            nilaiAkhirList: allNilaiAkhir.filter((na) => classStudentIds.has(na.siswa_id)),
+            attendanceRecords: allAttendance.filter((a) => classStudentIds.has(a.siswa_id)),
+            sortMode,
+          });
+
+          const { headers, rows } = buildRekapNilaiSheetData(classRanked, komponenList);
+          return {
+            sheetName: kelas.nama,
+            headers,
+            data: rows,
+          };
+        })
+        .filter((sheet): sheet is NonNullable<typeof sheet> => sheet !== null);
+
+      if (!sheets.length) {
+        toastError('Tidak Ada Data', 'Tidak ada data siswa di seluruh kelas untuk diekspor.');
+        return;
+      }
+
+      exportMultiSheetToExcel(
+        `Rekap_Nilai_Semua_Kelas_${currentMapelName}.xlsx`,
+        sheets
+      );
+
+      toastSuccess(
+        'Ekspor Berhasil',
+        `File rekap nilai ${sheets.length} kelas berhasil diunduh.`
+      );
+    } catch (err: unknown) {
+      toastError('Gagal Ekspor Excel', (err as Error).message);
+    } finally {
+      setExportingAll(false);
+    }
   };
 
   return (
@@ -390,14 +434,55 @@ export default function RekapNilaiPage() {
 
         {/* Action Buttons */}
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            leftIcon={<Download className="w-4 h-4 text-slate-600 dark:text-slate-300" />}
-            onClick={handleExportExcel}
-          >
-            Unduh Excel
-          </Button>
+          <div className="relative" ref={exportMenuRef}>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={exportingAll}
+              aria-haspopup="menu"
+              aria-expanded={exportMenuOpen}
+              leftIcon={<Download className="w-4 h-4 text-slate-600 dark:text-slate-300" />}
+              rightIcon={<ChevronDown className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />}
+              onClick={() => setExportMenuOpen((prev) => !prev)}
+            >
+              {exportingAll ? 'Menyiapkan Excel...' : 'Unduh Excel'}
+            </Button>
+
+            {exportMenuOpen && (
+              <div
+                role="menu"
+                aria-label="Pilihan Unduh Excel"
+                className="absolute left-0 sm:left-auto sm:right-0 mt-1.5 w-64 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-lg py-1.5 z-30"
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={handleExportCurrentClassExcel}
+                  className="w-full min-h-[44px] px-3.5 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer flex flex-col justify-center"
+                >
+                  <span className="text-xs font-semibold text-slate-800 dark:text-slate-100">
+                    Kelas Ini ({currentKelasName})
+                  </span>
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                    1 sheet untuk kelas aktif
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={handleExportAllClassesExcel}
+                  className="w-full min-h-[44px] px-3.5 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer flex flex-col justify-center border-t border-slate-100 dark:border-slate-800"
+                >
+                  <span className="text-xs font-semibold text-[#4682b4] dark:text-[#6ba3ce]">
+                    Semua Kelas ({kelasList.length} Kelas)
+                  </span>
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                    1 file, dipisah per sheet tiap kelas
+                  </span>
+                </button>
+              </div>
+            )}
+          </div>
 
           <Link href="/nilai/input">
             <Button

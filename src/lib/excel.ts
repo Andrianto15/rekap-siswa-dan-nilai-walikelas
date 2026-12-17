@@ -38,26 +38,89 @@ export function downloadExcelTemplate(
   downloadWorkbook(workbook, filename);
 }
 
+export type ExcelSheetData =
+  | Record<string, unknown>[]
+  | (string | number | null | undefined)[][];
+
+export interface ExcelSheetInput {
+  sheetName: string;
+  data: ExcelSheetData;
+  headers?: string[];
+}
+
+const MAX_SHEET_NAME_LENGTH = 31;
+
+/**
+ * Sanitize and optionally deduplicate an Excel worksheet name (<= 31 chars, no \ / ? * [ ] :)
+ */
+export function sanitizeSheetName(rawName: string, existingNames?: Set<string>): string {
+  const cleaned = rawName
+    .replace(/[\\/?*[\]:]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  const base = (cleaned || 'Sheet').slice(0, MAX_SHEET_NAME_LENGTH).trim() || 'Sheet';
+
+  if (!existingNames) {
+    return base;
+  }
+
+  let candidate = base;
+  let counter = 2;
+  while (existingNames.has(candidate)) {
+    const suffix = ` (${counter})`;
+    const truncatedBase = base.slice(0, MAX_SHEET_NAME_LENGTH - suffix.length).trimEnd();
+    candidate = `${truncatedBase}${suffix}`;
+    counter += 1;
+  }
+
+  existingNames.add(candidate);
+  return candidate;
+}
+
+function buildWorksheet(data: ExcelSheetData, headers?: string[]): XLSX.WorkSheet {
+  if (Array.isArray(data) && data.length > 0 && Array.isArray(data[0])) {
+    const aoaData = headers ? [headers, ...(data as (string | number | null | undefined)[][])] : data;
+    return XLSX.utils.aoa_to_sheet(aoaData as (string | number)[][]);
+  }
+  if (Array.isArray(data) && data.length === 0 && headers) {
+    return XLSX.utils.aoa_to_sheet([headers]);
+  }
+  return XLSX.utils.json_to_sheet(data as Record<string, unknown>[], { header: headers });
+}
+
 /**
  * Export structured JSON data or Array of Arrays to an Excel spreadsheet
  */
 export function exportToExcel(
   filename: string,
   sheetName: string,
-  data: Record<string, unknown>[] | (string | number | null | undefined)[][],
+  data: ExcelSheetData,
   headers?: string[]
 ) {
-  let worksheet: XLSX.WorkSheet;
+  const worksheet = buildWorksheet(data, headers);
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, worksheet, sanitizeSheetName(sheetName || 'Data'));
 
-  if (Array.isArray(data) && data.length > 0 && Array.isArray(data[0])) {
-    const aoaData = headers ? [headers, ...(data as (string | number | null | undefined)[][])] : data;
-    worksheet = XLSX.utils.aoa_to_sheet(aoaData as (string | number)[][]);
-  } else {
-    worksheet = XLSX.utils.json_to_sheet(data as Record<string, unknown>[], { header: headers });
+  downloadWorkbook(workbook, filename);
+}
+
+/**
+ * Export multiple sheets into a single Excel workbook
+ */
+export function exportMultiSheetToExcel(filename: string, sheets: ExcelSheetInput[]) {
+  if (!sheets.length) {
+    throw new Error('Minimal satu sheet diperlukan untuk ekspor Excel');
   }
 
   const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, worksheet, sheetName || 'Data');
+  const usedNames = new Set<string>();
+
+  sheets.forEach(({ sheetName, data, headers }) => {
+    const worksheet = buildWorksheet(data, headers);
+    const safeName = sanitizeSheetName(sheetName, usedNames);
+    XLSX.utils.book_append_sheet(workbook, worksheet, safeName);
+  });
 
   downloadWorkbook(workbook, filename);
 }

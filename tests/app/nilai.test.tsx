@@ -1,0 +1,177 @@
+import React from 'react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import RekapNilaiPage from '@/app/(dashboard)/nilai/page';
+import { exportToExcel, exportMultiSheetToExcel } from '@/lib/excel';
+
+const mockToastSuccess = jest.fn();
+const mockToastError = jest.fn();
+
+jest.mock('@/components/ui/Toast', () => ({
+  useToast: () => ({
+    success: mockToastSuccess,
+    error: mockToastError,
+  }),
+}));
+
+jest.mock('@/hooks/useAuth', () => ({
+  useAuth: () => ({
+    user: { id: 'admin-1', email: 'admin@example.com' },
+  }),
+}));
+
+jest.mock('@/hooks/useRole', () => ({
+  useRole: () => ({
+    isAdmin: true,
+  }),
+}));
+
+jest.mock('@/lib/excel', () => ({
+  exportToExcel: jest.fn(),
+  exportMultiSheetToExcel: jest.fn(),
+}));
+
+const mockState = {
+  semester: { id: 'sem-1', nama: 'Ganjil', is_active: true },
+  kelas: [
+    { id: 'k-1', nama: 'X IPA 1' },
+    { id: 'k-2', nama: 'X IPA 2' },
+    { id: 'k-3', nama: 'X IPA 3' }, // Empty class
+  ],
+  mapel: [{ id: 'm-1', nama: 'Matematika' }],
+  komponen_nilai: [{ id: 'komp-1', mapel_id: 'm-1', semester_id: 'sem-1', nama: 'UH 1', bobot: 100, urutan: 1 }],
+  siswa: [
+    { id: 's-1', nis: '101', nisn: '001', nama: 'Ani', jenis_kelamin: 'P', kelas_id: 'k-1', semester_id: 'sem-1' },
+    { id: 's-2', nis: '102', nisn: '002', nama: 'Budi', jenis_kelamin: 'L', kelas_id: 'k-2', semester_id: 'sem-1' },
+  ],
+  nilai: [
+    { id: 'n-1', siswa_id: 's-1', komponen_nilai_id: 'komp-1', semester_id: 'sem-1', nilai: 88 },
+    { id: 'n-2', siswa_id: 's-2', komponen_nilai_id: 'komp-1', semester_id: 'sem-1', nilai: 95 },
+  ],
+  nilai_akhir: [],
+  kehadiran: [],
+};
+
+function createChain(table: string) {
+  const filters: { type: string; col?: string; val?: unknown }[] = [];
+
+  const resolveRows = () => {
+    const tableData = (mockState as unknown as Record<string, Record<string, unknown>[]>)[table];
+    const rows = Array.isArray(tableData) ? [...tableData] : [];
+    return rows.filter((row) =>
+      filters.every((f) => {
+        if (f.type === 'eq') return row[f.col!] === f.val;
+        if (f.type === 'in') return (f.val as unknown[]).includes(row[f.col!]);
+        return true;
+      })
+    );
+  };
+
+  const chain: Record<string, unknown> = {
+    select: () => chain,
+    eq: (col: string, val: unknown) => {
+      filters.push({ type: 'eq', col, val });
+      return chain;
+    },
+    in: (col: string, val: unknown[]) => {
+      filters.push({ type: 'in', col, val });
+      return chain;
+    },
+    is: () => chain,
+    order: () => chain,
+    limit: () => chain,
+    single: async () => {
+      if (table === 'semester') return { data: mockState.semester, error: null };
+      const rows = resolveRows();
+      return { data: rows[0] || null, error: null };
+    },
+    then: (onFulfilled: (value: { data: Record<string, unknown>[]; error: null }) => unknown) => {
+      return Promise.resolve({ data: resolveRows(), error: null }).then(onFulfilled);
+    },
+  };
+
+  return chain;
+}
+
+jest.mock('@/lib/supabase/client', () => ({
+  createClient: () => ({
+    from: (table: string) => createChain(table),
+  }),
+}));
+
+describe('RekapNilaiPage Excel Export Options', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockState.siswa = [
+      { id: 's-1', nis: '101', nisn: '001', nama: 'Ani', jenis_kelamin: 'P', kelas_id: 'k-1', semester_id: 'sem-1' },
+      { id: 's-2', nis: '102', nisn: '002', nama: 'Budi', jenis_kelamin: 'L', kelas_id: 'k-2', semester_id: 'sem-1' },
+    ];
+  });
+
+  it('shows 2 export options and exports current class when "Kelas Ini" is clicked', async () => {
+    render(<RekapNilaiPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Ani')).toBeInTheDocument();
+    });
+
+    const trigger = screen.getByRole('button', { name: /Unduh Excel/i });
+    fireEvent.click(trigger);
+
+    const currentClassOption = screen.getByRole('menuitem', { name: /Kelas Ini/i });
+    const allClassesOption = screen.getByRole('menuitem', { name: /Semua Kelas/i });
+    expect(currentClassOption).toBeInTheDocument();
+    expect(allClassesOption).toBeInTheDocument();
+
+    fireEvent.click(currentClassOption);
+
+    expect(exportToExcel).toHaveBeenCalledTimes(1);
+    expect(exportToExcel).toHaveBeenCalledWith(
+      'Rekap_Nilai_X IPA 1_Matematika.xlsx',
+      'X IPA 1',
+      expect.any(Array),
+      expect.any(Array)
+    );
+  });
+
+  it('exports 1 multi-sheet Excel file for all non-empty classes when "Semua Kelas" is clicked', async () => {
+    render(<RekapNilaiPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Ani')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Unduh Excel/i }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /Semua Kelas/i }));
+
+    await waitFor(() => {
+      expect(exportMultiSheetToExcel).toHaveBeenCalledTimes(1);
+    });
+
+    const [filename, sheets] = (exportMultiSheetToExcel as jest.Mock).mock.calls[0];
+    expect(filename).toBe('Rekap_Nilai_Semua_Kelas_Matematika.xlsx');
+    expect(sheets).toHaveLength(2); // X IPA 3 has 0 students so skipped
+    expect(sheets[0].sheetName).toBe('X IPA 1');
+    expect(sheets[1].sheetName).toBe('X IPA 2');
+    expect(mockToastSuccess).toHaveBeenCalled();
+  });
+
+  it('shows error toast when all classes have no students', async () => {
+    mockState.siswa = [];
+    render(<RekapNilaiPage />);
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Unduh Excel/i })).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Unduh Excel/i }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /Semua Kelas/i }));
+
+    await waitFor(() => {
+      expect(mockToastError).toHaveBeenCalledWith(
+        'Tidak Ada Data',
+        'Tidak ada data siswa di seluruh kelas untuk diekspor.'
+      );
+    });
+    expect(exportMultiSheetToExcel).not.toHaveBeenCalled();
+  });
+});

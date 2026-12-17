@@ -1,4 +1,10 @@
-import { downloadExcelTemplate, exportToExcel, parseExcelFile } from '@/lib/excel';
+import {
+  downloadExcelTemplate,
+  exportMultiSheetToExcel,
+  exportToExcel,
+  parseExcelFile,
+  sanitizeSheetName,
+} from '@/lib/excel';
 import * as XLSX from 'xlsx';
 
 describe('excel.ts', () => {
@@ -120,6 +126,68 @@ describe('excel.ts', () => {
       const file = new File(['test content'], 'malicious.exe');
 
       await expect(parseExcelFile(file)).rejects.toThrow('Format file tidak didukung');
+    });
+  });
+
+  describe('sanitizeSheetName', () => {
+    it('should strip invalid Excel sheet characters and trim whitespace', () => {
+      expect(sanitizeSheetName('  X IPA: 1 / [Test]?*\\  ')).toBe('X IPA 1 Test');
+    });
+
+    it('should truncate sheet name to 31 characters', () => {
+      const longName = 'Kelas XII MIPA Unggulan Semester Ganjil';
+      const result = sanitizeSheetName(longName);
+      expect(result.length).toBeLessThanOrEqual(31);
+      expect(result).toBe(longName.slice(0, 31).trim());
+    });
+
+    it('should deduplicate sheet names when colliding in existingNames set', () => {
+      const used = new Set<string>();
+      const first = sanitizeSheetName('Kelas XII MIPA Unggulan Tambahan 1', used);
+      const second = sanitizeSheetName('Kelas XII MIPA Unggulan Tambahan 2', used);
+      const third = sanitizeSheetName('Kelas XII MIPA Unggulan Tambahan 3', used);
+
+      expect(first).not.toBe(second);
+      expect(second).not.toBe(third);
+      expect(first.length).toBeLessThanOrEqual(31);
+      expect(second.length).toBeLessThanOrEqual(31);
+      expect(third.length).toBeLessThanOrEqual(31);
+    });
+
+    it('should fallback to "Sheet" when sanitized name is empty', () => {
+      expect(sanitizeSheetName('///???***')).toBe('Sheet');
+    });
+  });
+
+  describe('exportMultiSheetToExcel', () => {
+    it('should create one workbook with multiple sheets and trigger single download', () => {
+      const appendSheetSpy = jest.spyOn(XLSX.utils, 'book_append_sheet');
+
+      exportMultiSheetToExcel('Rekap_Semua_Kelas.xlsx', [
+        {
+          sheetName: 'X IPA 1',
+          headers: ['NIS', 'Nama'],
+          data: [['001', 'Ani']],
+        },
+        {
+          sheetName: 'X IPA 2',
+          headers: ['NIS', 'Nama'],
+          data: [['002', 'Budi']],
+        },
+      ]);
+
+      expect(appendSheetSpy).toHaveBeenCalledTimes(2);
+      expect(appendSheetSpy.mock.calls[0][2]).toBe('X IPA 1');
+      expect(appendSheetSpy.mock.calls[1][2]).toBe('X IPA 2');
+      expect(appendChildSpy).toHaveBeenCalledTimes(1);
+      const anchor = appendChildSpy.mock.calls[0][0] as HTMLAnchorElement;
+      expect(anchor.download).toBe('Rekap_Semua_Kelas.xlsx');
+    });
+
+    it('should throw when sheets array is empty', () => {
+      expect(() => exportMultiSheetToExcel('Empty.xlsx', [])).toThrow(
+        'Minimal satu sheet diperlukan untuk ekspor Excel'
+      );
     });
   });
 });
