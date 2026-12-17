@@ -462,8 +462,8 @@ export default function SiswaPage() {
     }
 
     const lowerName = file.name.toLowerCase();
-    if (!lowerName.endsWith('.xlsx') && !lowerName.endsWith('.xls')) {
-      toastError('Format Tidak Didukung', 'Harap unggah file dengan format .xlsx atau .xls.');
+    if (!lowerName.endsWith('.xlsx')) {
+      toastError('Format Tidak Didukung', 'Harap unggah file dengan format .xlsx.');
       e.target.value = '';
       return;
     }
@@ -978,12 +978,12 @@ export default function SiswaPage() {
           {/* Step 2: Upload file */}
           <div>
             <label className="block text-xs font-semibold text-slate-800 mb-2">
-              2. Pilih File Excel (.xlsx / .xls)
+              2. Pilih File Excel (.xlsx)
             </label>
             <div className="border-2 border-dashed border-slate-200 hover:border-blue-400 rounded-2xl p-6 text-center bg-slate-50/50 transition relative cursor-pointer">
               <input
                 type="file"
-                accept=".xlsx, .xls"
+                accept=".xlsx"
                 onChange={handleFileChange}
                 className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
               />
@@ -991,7 +991,7 @@ export default function SiswaPage() {
               <p className="text-xs font-medium text-slate-700">
                 {excelFile ? excelFile.name : 'Klik atau seret file Excel ke sini'}
               </p>
-              <p className="text-[10px] text-slate-400 mt-1">Mendukung format .xlsx dan .xls</p>
+              <p className="text-[10px] text-slate-400 mt-1">Mendukung format .xlsx</p>
             </div>
           </div>
 

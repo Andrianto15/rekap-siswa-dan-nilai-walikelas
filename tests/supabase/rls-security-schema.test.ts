@@ -188,4 +188,86 @@ describe('Database Security Schema & Migration (SEC-01 to SEC-04)', () => {
       );
     });
   });
+
+  describe('BOLA, cross-semester integrity, search_path, active user, & guru_mapel.kelas_id hardening', () => {
+    const migration2Path = path.join(
+      rootDir,
+      'supabase/migrations/20261217000002_harden_rls_bola_semester_and_guru_mapel_kelas.sql'
+    );
+
+    it('migration file must exist', () => {
+      expect(fs.existsSync(migration2Path)).toBe(true);
+    });
+
+    it('sets search_path = public, pg_temp on SECURITY DEFINER functions and defines is_active_user()', () => {
+      const migration = fs.readFileSync(migration2Path, 'utf-8');
+      const schemaContent = fs.readFileSync(schemaPath, 'utf-8');
+
+      for (const sql of [migration, schemaContent]) {
+        expect(sql).toMatch(
+          /create or replace function public\.handle_new_user\(\)[\s\S]*?security definer set search_path = public, pg_temp/i
+        );
+        expect(sql).toMatch(
+          /create or replace function public\.is_admin\(\)[\s\S]*?security definer set search_path = public, pg_temp/i
+        );
+        expect(sql).toMatch(
+          /create or replace function public\.is_active_user\(\)[\s\S]*?security definer set search_path = public, pg_temp/i
+        );
+      }
+    });
+
+    it('prevents non-admins from modifying deleted_at on own profile', () => {
+      const migration = fs.readFileSync(migration2Path, 'utf-8');
+      const schemaContent = fs.readFileSync(schemaPath, 'utf-8');
+
+      for (const sql of [migration, schemaContent]) {
+        expect(sql).toMatch(
+          /create policy "Users can update own profile"[\s\S]*?auth\.uid\(\)\s*=\s*id\s*and\s*deleted_at\s*is\s*null[\s\S]*?with check[\s\S]*?auth\.uid\(\)\s*=\s*id\s*and\s*deleted_at\s*is\s*null/i
+        );
+      }
+    });
+
+    it('adds kelas_id to guru_mapel and scopes RLS by gm.kelas_id', () => {
+      const migration = fs.readFileSync(migration2Path, 'utf-8');
+      const schemaContent = fs.readFileSync(schemaPath, 'utf-8');
+
+      expect(migration).toMatch(/alter table public\.guru_mapel[\s\S]*?add column if not exists kelas_id uuid/i);
+      expect(schemaContent).toMatch(/create table if not exists public\.guru_mapel[\s\S]*?kelas_id uuid/i);
+
+      for (const sql of [migration, schemaContent]) {
+        expect(sql).toMatch(/uq_guru_mapel_kelas_active/i);
+        expect(sql).toMatch(/gm\.kelas_id\s*=\s*(?:public\.siswa\.kelas_id|s\.kelas_id)/i);
+      }
+    });
+
+    it('enforces cross-teacher BOLA ownership on komponen_nilai, nilai, and nilai_akhir', () => {
+      const migration = fs.readFileSync(migration2Path, 'utf-8');
+      const schemaContent = fs.readFileSync(schemaPath, 'utf-8');
+
+      for (const sql of [migration, schemaContent]) {
+        expect(sql).toMatch(
+          /create policy "Komponen nilai manageable by admin or guru mapel"[\s\S]*?using\s*\([\s\S]*?guru_id\s*=\s*auth\.uid\(\)/i
+        );
+        expect(sql).toMatch(
+          /create policy "Nilai manageable by admin or assigned guru"[\s\S]*?kn\.guru_id\s*=\s*auth\.uid\(\)/i
+        );
+        expect(sql).toMatch(
+          /create policy "Nilai akhir manageable by admin or assigned guru"[\s\S]*?using\s*\([\s\S]*?guru_id\s*=\s*auth\.uid\(\)/i
+        );
+      }
+    });
+
+    it('enforces cross-semester integrity and is_active_user() on kehadiran, nilai, and nilai_akhir', () => {
+      const migration = fs.readFileSync(migration2Path, 'utf-8');
+      const schemaContent = fs.readFileSync(schemaPath, 'utf-8');
+
+      for (const sql of [migration, schemaContent]) {
+        expect(sql).toMatch(/s\.semester_id\s*=\s*public\.kehadiran\.semester_id/i);
+        expect(sql).toMatch(/s\.semester_id\s*=\s*public\.nilai\.semester_id/i);
+        expect(sql).toMatch(/kn\.semester_id\s*=\s*public\.nilai\.semester_id/i);
+        expect(sql).toMatch(/s\.semester_id\s*=\s*public\.nilai_akhir\.semester_id/i);
+        expect(sql).toMatch(/public\.is_active_user\(\)/i);
+      }
+    });
+  });
 });

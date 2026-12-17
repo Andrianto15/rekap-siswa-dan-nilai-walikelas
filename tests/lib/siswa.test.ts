@@ -16,7 +16,7 @@ import {
   formatSiswaSaveError,
   filterSiswaGlobal,
 } from '@/lib/siswa';
-import * as XLSX from 'xlsx';
+import ExcelJS from 'exceljs';
 
 describe('Siswa, NISN, & Jenis Kelamin Domain Logic', () => {
   let appendChildSpy: jest.SpyInstance;
@@ -90,15 +90,15 @@ describe('Siswa, NISN, & Jenis Kelamin Domain Logic', () => {
 
   describe('Excel Import Parser with NISN & Jenis Kelamin', () => {
     it('should correctly parse rows with NIS, NISN, Nama Lengkap, and L/P', async () => {
-      const ws = XLSX.utils.aoa_to_sheet([
+      const wb = new ExcelJS.Workbook();
+      const ws = wb.addWorksheet('Template');
+      ws.addRows([
         ['NIS', 'NISN', 'Nama Lengkap', 'L/P'],
         ['1001', '0012345678', 'Ahmad Dani', 'L'],
         ['1002', '0012345679', 'Bunga Citra', 'P'],
         ['1003', '', 'Citra Kirana', 'Perempuan'],
       ]);
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, 'Template');
-      const buffer = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+      const buffer = await wb.xlsx.writeBuffer();
 
       const file = new File([buffer], 'import_siswa.xlsx', {
         type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -127,14 +127,14 @@ describe('Siswa, NISN, & Jenis Kelamin Domain Logic', () => {
     });
 
     it('should map alternate column keys and gender synonyms', async () => {
-      const ws = XLSX.utils.aoa_to_sheet([
+      const wb = new ExcelJS.Workbook();
+      const ws = wb.addWorksheet('Sheet1');
+      ws.addRows([
         ['nis', 'nisn', 'nama', 'jenis_kelamin'],
         ['2001', '0098765432', 'Doni Pratama', 'Laki-laki'],
         ['2002', '0098765433', 'Rina Wati', 'Wanita'],
       ]);
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, 'Sheet1');
-      const buffer = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+      const buffer = await wb.xlsx.writeBuffer();
 
       const file = new File([buffer], 'alternate_gender_test.xlsx');
       const rows = await parseExcelFile<{ nis?: string; nisn?: string; nama?: string; jenis_kelamin?: string }>(file);

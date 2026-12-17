@@ -32,7 +32,7 @@ begin
     updated_at = now();
   return new;
 end;
-$$ language plpgsql security definer;
+$$ language plpgsql security definer set search_path = public, pg_temp;
 
 drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
@@ -102,12 +102,14 @@ create table if not exists public.guru_mapel (
   id uuid primary key default gen_random_uuid(),
   guru_id uuid not null references public.profiles(id) on delete cascade,
   mapel_id uuid not null references public.mapel(id) on delete cascade,
+  kelas_id uuid null references public.kelas(id) on delete cascade,
   semester_id uuid not null references public.semester(id) on delete cascade,
   created_at timestamptz default now(),
   updated_at timestamptz default now(),
   deleted_at timestamptz null
 );
-create unique index if not exists uq_guru_mapel on public.guru_mapel (guru_id, mapel_id, semester_id) where deleted_at is null;
+create unique index if not exists uq_guru_mapel_kelas_active on public.guru_mapel (guru_id, mapel_id, kelas_id, semester_id) where deleted_at is null and kelas_id is not null;
+create unique index if not exists uq_guru_mapel_legacy_active on public.guru_mapel (guru_id, mapel_id, semester_id) where deleted_at is null and kelas_id is null;
 
 -- ------------------------------------------------------------------------------
 -- 5. Siswa (with Soft Delete)
@@ -266,7 +268,17 @@ returns boolean as $$
       and role = 'admin'
       and deleted_at is null
   );
-$$ language sql security definer;
+$$ language sql security definer set search_path = public, pg_temp;
+
+-- Helper function: is current user active (not soft-deleted)?
+create or replace function public.is_active_user()
+returns boolean as $$
+  select exists (
+    select 1 from public.profiles
+    where id = auth.uid()
+      and deleted_at is null
+  );
+$$ language sql security definer set search_path = public, pg_temp;
 
 -- Enable RLS on all tables
 alter table public.profiles enable row level security;
@@ -292,10 +304,16 @@ create policy "Profiles viewable by authenticated users"
 create policy "Users can update own profile"
   on public.profiles for update
   to authenticated
-  using (auth.uid() = id or public.is_admin())
+  using (
+    public.is_admin() or (
+      auth.uid() = id and
+      deleted_at is null
+    )
+  )
   with check (
     public.is_admin() or (
       auth.uid() = id and
+      deleted_at is null and
       role = (select p.role from public.profiles p where p.id = auth.uid())
     )
   );
@@ -381,18 +399,23 @@ create policy "Siswa viewable by admin, wali kelas, or guru mapel"
   to authenticated
   using (
     public.is_admin() or
-    exists (
-      select 1 from public.guru_kelas gk
-      where gk.guru_id = auth.uid()
-        and gk.kelas_id = public.siswa.kelas_id
-        and gk.semester_id = public.siswa.semester_id
-        and gk.deleted_at is null
-    ) or
-    exists (
-      select 1 from public.guru_mapel gm
-      where gm.guru_id = auth.uid()
-        and gm.semester_id = public.siswa.semester_id
-        and gm.deleted_at is null
+    (
+      public.is_active_user() and (
+        exists (
+          select 1 from public.guru_kelas gk
+          where gk.guru_id = auth.uid()
+            and gk.kelas_id = public.siswa.kelas_id
+            and gk.semester_id = public.siswa.semester_id
+            and gk.deleted_at is null
+        ) or
+        exists (
+          select 1 from public.guru_mapel gm
+          where gm.guru_id = auth.uid()
+            and gm.kelas_id = public.siswa.kelas_id
+            and gm.semester_id = public.siswa.semester_id
+            and gm.deleted_at is null
+        )
+      )
     )
   );
 
@@ -401,22 +424,28 @@ create policy "Siswa manageable by admin or wali kelas"
   to authenticated
   using (
     public.is_admin() or
-    exists (
-      select 1 from public.guru_kelas gk
-      where gk.guru_id = auth.uid()
-        and gk.kelas_id = public.siswa.kelas_id
-        and gk.semester_id = public.siswa.semester_id
-        and gk.deleted_at is null
+    (
+      public.is_active_user() and
+      exists (
+        select 1 from public.guru_kelas gk
+        where gk.guru_id = auth.uid()
+          and gk.kelas_id = public.siswa.kelas_id
+          and gk.semester_id = public.siswa.semester_id
+          and gk.deleted_at is null
+      )
     )
   )
   with check (
     public.is_admin() or
-    exists (
-      select 1 from public.guru_kelas gk
-      where gk.guru_id = auth.uid()
-        and gk.kelas_id = public.siswa.kelas_id
-        and gk.semester_id = public.siswa.semester_id
-        and gk.deleted_at is null
+    (
+      public.is_active_user() and
+      exists (
+        select 1 from public.guru_kelas gk
+        where gk.guru_id = auth.uid()
+          and gk.kelas_id = public.siswa.kelas_id
+          and gk.semester_id = public.siswa.semester_id
+          and gk.deleted_at is null
+      )
     )
   );
 
@@ -426,22 +455,32 @@ create policy "Kehadiran viewable by admin, wali kelas, or guru mapel"
   to authenticated
   using (
     public.is_admin() or
-    exists (
-      select 1 from public.siswa s
-      join public.guru_kelas gk on gk.kelas_id = s.kelas_id and gk.semester_id = s.semester_id
-      where s.id = public.kehadiran.siswa_id
-        and s.deleted_at is null
-        and gk.deleted_at is null
-        and gk.guru_id = auth.uid()
-    ) or
     (
-      public.kehadiran.mapel_id is not null and
-      exists (
-        select 1 from public.guru_mapel gm
-        where gm.guru_id = auth.uid()
-          and gm.mapel_id = public.kehadiran.mapel_id
-          and gm.semester_id = public.kehadiran.semester_id
-          and gm.deleted_at is null
+      public.is_active_user() and (
+        exists (
+          select 1 from public.siswa s
+          join public.guru_kelas gk on gk.kelas_id = s.kelas_id and gk.semester_id = s.semester_id
+          where s.id = public.kehadiran.siswa_id
+            and s.semester_id = public.kehadiran.semester_id
+            and s.deleted_at is null
+            and gk.deleted_at is null
+            and gk.guru_id = auth.uid()
+        ) or
+        (
+          public.kehadiran.mapel_id is not null and
+          exists (
+            select 1 from public.siswa s
+            join public.guru_mapel gm
+              on gm.kelas_id = s.kelas_id
+             and gm.semester_id = s.semester_id
+            where s.id = public.kehadiran.siswa_id
+              and s.semester_id = public.kehadiran.semester_id
+              and s.deleted_at is null
+              and gm.guru_id = auth.uid()
+              and gm.mapel_id = public.kehadiran.mapel_id
+              and gm.deleted_at is null
+          )
+        )
       )
     )
   );
@@ -451,43 +490,63 @@ create policy "Kehadiran manageable by admin, wali kelas, or guru mapel"
   to authenticated
   using (
     public.is_admin() or
-    exists (
-      select 1 from public.siswa s
-      join public.guru_kelas gk on gk.kelas_id = s.kelas_id and gk.semester_id = s.semester_id
-      where s.id = public.kehadiran.siswa_id
-        and s.deleted_at is null
-        and gk.deleted_at is null
-        and gk.guru_id = auth.uid()
-    ) or
     (
-      public.kehadiran.mapel_id is not null and
-      exists (
-        select 1 from public.guru_mapel gm
-        where gm.guru_id = auth.uid()
-          and gm.mapel_id = public.kehadiran.mapel_id
-          and gm.semester_id = public.kehadiran.semester_id
-          and gm.deleted_at is null
+      public.is_active_user() and (
+        exists (
+          select 1 from public.siswa s
+          join public.guru_kelas gk on gk.kelas_id = s.kelas_id and gk.semester_id = s.semester_id
+          where s.id = public.kehadiran.siswa_id
+            and s.semester_id = public.kehadiran.semester_id
+            and s.deleted_at is null
+            and gk.deleted_at is null
+            and gk.guru_id = auth.uid()
+        ) or
+        (
+          public.kehadiran.mapel_id is not null and
+          exists (
+            select 1 from public.siswa s
+            join public.guru_mapel gm
+              on gm.kelas_id = s.kelas_id
+             and gm.semester_id = s.semester_id
+            where s.id = public.kehadiran.siswa_id
+              and s.semester_id = public.kehadiran.semester_id
+              and s.deleted_at is null
+              and gm.guru_id = auth.uid()
+              and gm.mapel_id = public.kehadiran.mapel_id
+              and gm.deleted_at is null
+          )
+        )
       )
     )
   )
   with check (
     public.is_admin() or
-    exists (
-      select 1 from public.siswa s
-      join public.guru_kelas gk on gk.kelas_id = s.kelas_id and gk.semester_id = s.semester_id
-      where s.id = public.kehadiran.siswa_id
-        and s.deleted_at is null
-        and gk.deleted_at is null
-        and gk.guru_id = auth.uid()
-    ) or
     (
-      public.kehadiran.mapel_id is not null and
-      exists (
-        select 1 from public.guru_mapel gm
-        where gm.guru_id = auth.uid()
-          and gm.mapel_id = public.kehadiran.mapel_id
-          and gm.semester_id = public.kehadiran.semester_id
-          and gm.deleted_at is null
+      public.is_active_user() and (
+        exists (
+          select 1 from public.siswa s
+          join public.guru_kelas gk on gk.kelas_id = s.kelas_id and gk.semester_id = s.semester_id
+          where s.id = public.kehadiran.siswa_id
+            and s.semester_id = public.kehadiran.semester_id
+            and s.deleted_at is null
+            and gk.deleted_at is null
+            and gk.guru_id = auth.uid()
+        ) or
+        (
+          public.kehadiran.mapel_id is not null and
+          exists (
+            select 1 from public.siswa s
+            join public.guru_mapel gm
+              on gm.kelas_id = s.kelas_id
+             and gm.semester_id = s.semester_id
+            where s.id = public.kehadiran.siswa_id
+              and s.semester_id = public.kehadiran.semester_id
+              and s.deleted_at is null
+              and gm.guru_id = auth.uid()
+              and gm.mapel_id = public.kehadiran.mapel_id
+              and gm.deleted_at is null
+          )
+        )
       )
     )
   );
@@ -498,14 +557,17 @@ create policy "Kehadiran keseluruhan viewable by admin or wali kelas"
   to authenticated
   using (
     public.is_admin() or
-    exists (
-      select 1 from public.siswa s
-      join public.guru_kelas gk on gk.kelas_id = s.kelas_id and gk.semester_id = s.semester_id
-      where s.id = public.kehadiran_keseluruhan.siswa_id
-        and s.semester_id = public.kehadiran_keseluruhan.semester_id
-        and s.deleted_at is null
-        and gk.deleted_at is null
-        and gk.guru_id = auth.uid()
+    (
+      public.is_active_user() and
+      exists (
+        select 1 from public.siswa s
+        join public.guru_kelas gk on gk.kelas_id = s.kelas_id and gk.semester_id = s.semester_id
+        where s.id = public.kehadiran_keseluruhan.siswa_id
+          and s.semester_id = public.kehadiran_keseluruhan.semester_id
+          and s.deleted_at is null
+          and gk.deleted_at is null
+          and gk.guru_id = auth.uid()
+      )
     )
   );
 
@@ -514,26 +576,32 @@ create policy "Kehadiran keseluruhan manageable by admin or wali kelas"
   to authenticated
   using (
     public.is_admin() or
-    exists (
-      select 1 from public.siswa s
-      join public.guru_kelas gk on gk.kelas_id = s.kelas_id and gk.semester_id = s.semester_id
-      where s.id = public.kehadiran_keseluruhan.siswa_id
-        and s.semester_id = public.kehadiran_keseluruhan.semester_id
-        and s.deleted_at is null
-        and gk.deleted_at is null
-        and gk.guru_id = auth.uid()
+    (
+      public.is_active_user() and
+      exists (
+        select 1 from public.siswa s
+        join public.guru_kelas gk on gk.kelas_id = s.kelas_id and gk.semester_id = s.semester_id
+        where s.id = public.kehadiran_keseluruhan.siswa_id
+          and s.semester_id = public.kehadiran_keseluruhan.semester_id
+          and s.deleted_at is null
+          and gk.deleted_at is null
+          and gk.guru_id = auth.uid()
+      )
     )
   )
   with check (
     public.is_admin() or
-    exists (
-      select 1 from public.siswa s
-      join public.guru_kelas gk on gk.kelas_id = s.kelas_id and gk.semester_id = s.semester_id
-      where s.id = public.kehadiran_keseluruhan.siswa_id
-        and s.semester_id = public.kehadiran_keseluruhan.semester_id
-        and s.deleted_at is null
-        and gk.deleted_at is null
-        and gk.guru_id = auth.uid()
+    (
+      public.is_active_user() and
+      exists (
+        select 1 from public.siswa s
+        join public.guru_kelas gk on gk.kelas_id = s.kelas_id and gk.semester_id = s.semester_id
+        where s.id = public.kehadiran_keseluruhan.siswa_id
+          and s.semester_id = public.kehadiran_keseluruhan.semester_id
+          and s.deleted_at is null
+          and gk.deleted_at is null
+          and gk.guru_id = auth.uid()
+      )
     )
   );
 
@@ -548,17 +616,22 @@ create policy "Komponen nilai manageable by admin or guru mapel"
   to authenticated
   using (
     public.is_admin() or
-    exists (
-      select 1 from public.guru_mapel gm
-      where gm.guru_id = auth.uid()
-        and gm.mapel_id = public.komponen_nilai.mapel_id
-        and gm.semester_id = public.komponen_nilai.semester_id
-        and gm.deleted_at is null
+    (
+      public.is_active_user() and
+      guru_id = auth.uid() and
+      exists (
+        select 1 from public.guru_mapel gm
+        where gm.guru_id = auth.uid()
+          and gm.mapel_id = public.komponen_nilai.mapel_id
+          and gm.semester_id = public.komponen_nilai.semester_id
+          and gm.deleted_at is null
+      )
     )
   )
   with check (
     public.is_admin() or
     (
+      public.is_active_user() and
       guru_id = auth.uid() and
       exists (
         select 1 from public.guru_mapel gm
@@ -576,21 +649,33 @@ create policy "Nilai viewable by admin, wali kelas, or guru mapel"
   to authenticated
   using (
     public.is_admin() or
-    exists (
-      select 1 from public.siswa s
-      join public.guru_kelas gk on gk.kelas_id = s.kelas_id and gk.semester_id = s.semester_id
-      where s.id = public.nilai.siswa_id
-        and s.deleted_at is null
-        and gk.deleted_at is null
-        and gk.guru_id = auth.uid()
-    ) or
-    exists (
-      select 1 from public.komponen_nilai kn
-      join public.guru_mapel gm on gm.mapel_id = kn.mapel_id and gm.semester_id = kn.semester_id
-      where kn.id = public.nilai.komponen_nilai_id
-        and kn.deleted_at is null
-        and gm.deleted_at is null
-        and gm.guru_id = auth.uid()
+    (
+      public.is_active_user() and (
+        exists (
+          select 1 from public.siswa s
+          join public.guru_kelas gk on gk.kelas_id = s.kelas_id and gk.semester_id = s.semester_id
+          where s.id = public.nilai.siswa_id
+            and s.semester_id = public.nilai.semester_id
+            and s.deleted_at is null
+            and gk.deleted_at is null
+            and gk.guru_id = auth.uid()
+        ) or
+        exists (
+          select 1 from public.komponen_nilai kn
+          join public.siswa s on s.id = public.nilai.siswa_id
+          join public.guru_mapel gm
+            on gm.mapel_id = kn.mapel_id
+           and gm.kelas_id = s.kelas_id
+           and gm.semester_id = kn.semester_id
+          where kn.id = public.nilai.komponen_nilai_id
+            and kn.deleted_at is null
+            and kn.semester_id = public.nilai.semester_id
+            and s.semester_id = public.nilai.semester_id
+            and s.deleted_at is null
+            and gm.deleted_at is null
+            and gm.guru_id = auth.uid()
+        )
+      )
     )
   );
 
@@ -599,24 +684,46 @@ create policy "Nilai manageable by admin or assigned guru"
   to authenticated
   using (
     public.is_admin() or
-    exists (
-      select 1 from public.komponen_nilai kn
-      join public.guru_mapel gm on gm.mapel_id = kn.mapel_id and gm.semester_id = kn.semester_id
-      where kn.id = public.nilai.komponen_nilai_id
-        and kn.deleted_at is null
-        and gm.deleted_at is null
-        and gm.guru_id = auth.uid()
+    (
+      public.is_active_user() and
+      exists (
+        select 1 from public.komponen_nilai kn
+        join public.siswa s on s.id = public.nilai.siswa_id
+        join public.guru_mapel gm
+          on gm.mapel_id = kn.mapel_id
+         and gm.kelas_id = s.kelas_id
+         and gm.semester_id = kn.semester_id
+        where kn.id = public.nilai.komponen_nilai_id
+          and kn.guru_id = auth.uid()
+          and kn.deleted_at is null
+          and kn.semester_id = public.nilai.semester_id
+          and s.semester_id = public.nilai.semester_id
+          and s.deleted_at is null
+          and gm.deleted_at is null
+          and gm.guru_id = auth.uid()
+      )
     )
   )
   with check (
     public.is_admin() or
-    exists (
-      select 1 from public.komponen_nilai kn
-      join public.guru_mapel gm on gm.mapel_id = kn.mapel_id and gm.semester_id = kn.semester_id
-      where kn.id = public.nilai.komponen_nilai_id
-        and kn.deleted_at is null
-        and gm.deleted_at is null
-        and gm.guru_id = auth.uid()
+    (
+      public.is_active_user() and
+      exists (
+        select 1 from public.komponen_nilai kn
+        join public.siswa s on s.id = public.nilai.siswa_id
+        join public.guru_mapel gm
+          on gm.mapel_id = kn.mapel_id
+         and gm.kelas_id = s.kelas_id
+         and gm.semester_id = kn.semester_id
+        where kn.id = public.nilai.komponen_nilai_id
+          and kn.guru_id = auth.uid()
+          and kn.deleted_at is null
+          and kn.semester_id = public.nilai.semester_id
+          and s.semester_id = public.nilai.semester_id
+          and s.deleted_at is null
+          and gm.deleted_at is null
+          and gm.guru_id = auth.uid()
+      )
     )
   );
 
@@ -625,20 +732,30 @@ create policy "Nilai akhir viewable by admin, wali kelas, or guru mapel"
   to authenticated
   using (
     public.is_admin() or
-    exists (
-      select 1 from public.siswa s
-      join public.guru_kelas gk on gk.kelas_id = s.kelas_id and gk.semester_id = s.semester_id
-      where s.id = public.nilai_akhir.siswa_id
-        and s.deleted_at is null
-        and gk.deleted_at is null
-        and gk.guru_id = auth.uid()
-    ) or
-    exists (
-      select 1 from public.guru_mapel gm
-      where gm.guru_id = auth.uid()
-        and gm.mapel_id = public.nilai_akhir.mapel_id
-        and gm.semester_id = public.nilai_akhir.semester_id
-        and gm.deleted_at is null
+    (
+      public.is_active_user() and (
+        exists (
+          select 1 from public.siswa s
+          join public.guru_kelas gk on gk.kelas_id = s.kelas_id and gk.semester_id = s.semester_id
+          where s.id = public.nilai_akhir.siswa_id
+            and s.semester_id = public.nilai_akhir.semester_id
+            and s.deleted_at is null
+            and gk.deleted_at is null
+            and gk.guru_id = auth.uid()
+        ) or
+        exists (
+          select 1 from public.siswa s
+          join public.guru_mapel gm
+            on gm.kelas_id = s.kelas_id
+           and gm.semester_id = s.semester_id
+          where s.id = public.nilai_akhir.siswa_id
+            and s.semester_id = public.nilai_akhir.semester_id
+            and s.deleted_at is null
+            and gm.guru_id = auth.uid()
+            and gm.mapel_id = public.nilai_akhir.mapel_id
+            and gm.deleted_at is null
+        )
+      )
     )
   );
 
@@ -647,23 +764,38 @@ create policy "Nilai akhir manageable by admin or assigned guru"
   to authenticated
   using (
     public.is_admin() or
-    exists (
-      select 1 from public.guru_mapel gm
-      where gm.guru_id = auth.uid()
-        and gm.mapel_id = public.nilai_akhir.mapel_id
-        and gm.semester_id = public.nilai_akhir.semester_id
-        and gm.deleted_at is null
+    (
+      public.is_active_user() and
+      guru_id = auth.uid() and
+      exists (
+        select 1 from public.siswa s
+        join public.guru_mapel gm
+          on gm.kelas_id = s.kelas_id
+         and gm.semester_id = s.semester_id
+        where s.id = public.nilai_akhir.siswa_id
+          and s.semester_id = public.nilai_akhir.semester_id
+          and s.deleted_at is null
+          and gm.guru_id = auth.uid()
+          and gm.mapel_id = public.nilai_akhir.mapel_id
+          and gm.deleted_at is null
+      )
     )
   )
   with check (
     public.is_admin() or
     (
+      public.is_active_user() and
       guru_id = auth.uid() and
       exists (
-        select 1 from public.guru_mapel gm
-        where gm.guru_id = auth.uid()
+        select 1 from public.siswa s
+        join public.guru_mapel gm
+          on gm.kelas_id = s.kelas_id
+         and gm.semester_id = s.semester_id
+        where s.id = public.nilai_akhir.siswa_id
+          and s.semester_id = public.nilai_akhir.semester_id
+          and s.deleted_at is null
+          and gm.guru_id = auth.uid()
           and gm.mapel_id = public.nilai_akhir.mapel_id
-          and gm.semester_id = public.nilai_akhir.semester_id
           and gm.deleted_at is null
       )
     )

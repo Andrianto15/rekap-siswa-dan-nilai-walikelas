@@ -365,8 +365,8 @@ export function UploadNilaiModal({
     }
 
     const lowerName = file.name.toLowerCase();
-    if (!lowerName.endsWith('.xlsx') && !lowerName.endsWith('.xls')) {
-      const msg = 'Format file tidak didukung. Harap unggah file .xlsx atau .xls.';
+    if (!lowerName.endsWith('.xlsx')) {
+      const msg = 'Format file tidak didukung. Harap unggah file .xlsx.';
       setParseError(msg);
       toastError('Format Tidak Didukung', msg);
       e.target.value = '';
@@ -721,7 +721,7 @@ export function UploadNilaiModal({
                 htmlFor="upload-nilai-excel-input"
                 className="block text-xs font-semibold text-slate-800 dark:text-slate-100"
               >
-                2. Pilih File Excel (.xlsx / .xls)
+                2. Pilih File Excel (.xlsx)
               </label>
               {excelFile && (
                 <button
@@ -741,7 +741,7 @@ export function UploadNilaiModal({
                 ref={fileInputRef}
                 id="upload-nilai-excel-input"
                 type="file"
-                accept=".xlsx,.xls"
+                accept=".xlsx"
                 disabled={loadingScope}
                 onChange={handleFileChange}
                 className="absolute inset-0 w-full h-full opacity-0 cursor-pointer disabled:cursor-not-allowed"
@@ -760,7 +760,7 @@ export function UploadNilaiModal({
                   : 'Klik atau seret file Excel ke sini'}
               </p>
               <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-1">
-                Format .xlsx atau .xls, ukuran maksimal 2MB
+                Format .xlsx, ukuran maksimal 2MB
               </p>
             </div>
           </div>

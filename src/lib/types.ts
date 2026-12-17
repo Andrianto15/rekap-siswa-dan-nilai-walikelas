@@ -66,12 +66,14 @@ export interface GuruMapel {
   id: string;
   guru_id: string;
   mapel_id: string;
+  kelas_id?: string | null;
   semester_id: string;
   created_at?: string;
   updated_at?: string;
   deleted_at?: string | null;
   guru?: Profile;
   mapel?: Mapel;
+  kelas?: Kelas;
   semester?: Semester;
 }
 

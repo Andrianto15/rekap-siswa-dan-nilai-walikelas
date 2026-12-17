@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { POST } from '@/app/api/kehadiran/scan-ocr/route';
 import { createClient } from '@/lib/supabase/server';
+import { resetRateLimitStore } from '@/lib/rate-limit';
 
 jest.mock('@/lib/supabase/server');
 
@@ -30,7 +31,7 @@ describe('API POST /api/kehadiran/scan-ocr', () => {
 
   function buildSupabaseMock(options: {
     user?: { id: string } | null;
-    role?: 'admin' | 'guru';
+    role?: 'admin' | 'guru' | null;
     guruKelasData?: any;
     existingKeseluruhan?: any[];
   }) {
@@ -41,7 +42,10 @@ describe('API POST /api/kehadiran/scan-ocr', () => {
       },
       from: jest.fn((table: string) => {
         if (table === 'profiles') {
-          return createQueryChain({ data: { role: options.role ?? 'admin' }, error: null });
+          return createQueryChain({
+            data: options.role === null ? null : { role: options.role ?? 'admin' },
+            error: null,
+          });
         }
         if (table === 'semester') {
           return createQueryChain({ data: semesterRow, error: null });
@@ -70,6 +74,7 @@ describe('API POST /api/kehadiran/scan-ocr', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    resetRateLimitStore();
     process.env = { ...originalEnv, GEMINI_API_KEY: 'test-gemini-key' };
     delete process.env.GEMINI_OCR_MODEL;
     global.fetch = jest.fn();
@@ -249,5 +254,64 @@ describe('API POST /api/kehadiran/scan-ocr', () => {
 
     expect(res.status).toBe(200);
     expect(json.matchedCount).toBe(1);
+  });
+
+  it('returns 403 when active profile is missing (soft-deleted)', async () => {
+    (createClient as jest.Mock).mockResolvedValue(buildSupabaseMock({ role: null }));
+
+    const res = await POST(
+      makeRequest({ kelasId: 'k-1', bulan: 7, tahun: 2026, imageBase64: validBase64, mimeType: 'image/jpeg' })
+    );
+    expect(res.status).toBe(403);
+  });
+
+  it('returns 429 with Retry-After when per-user rate limit is exceeded', async () => {
+    (createClient as jest.Mock).mockResolvedValue(buildSupabaseMock({ role: 'admin' }));
+    (global.fetch as jest.Mock).mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        candidates: [{ content: { parts: [{ text: JSON.stringify({ rows: [] }) }] } }],
+      }),
+    });
+
+    for (let i = 0; i < 10; i += 1) {
+      const okRes = await POST(
+        makeRequest({ kelasId: 'k-1', bulan: 7, tahun: 2026, imageBase64: validBase64, mimeType: 'image/jpeg' })
+      );
+      expect(okRes.status).toBe(200);
+    }
+
+    const limitedRes = await POST(
+      makeRequest({ kelasId: 'k-1', bulan: 7, tahun: 2026, imageBase64: validBase64, mimeType: 'image/jpeg' })
+    );
+    const json = await limitedRes.json();
+
+    expect(limitedRes.status).toBe(429);
+    expect(json.code).toBe('RATE_LIMITED');
+    expect(limitedRes.headers.get('Retry-After')).toBeTruthy();
+  });
+
+  it('sanitizes upstream error messages on 502 and passes AbortSignal timeout to fetch', async () => {
+    (createClient as jest.Mock).mockResolvedValue(buildSupabaseMock({ role: 'admin' }));
+    (global.fetch as jest.Mock).mockResolvedValue({
+      ok: false,
+      status: 500,
+      json: async () => ({ error: { message: 'INTERNAL_SECRET_UPSTREAM_DETAIL' } }),
+    });
+
+    const res = await POST(
+      makeRequest({ kelasId: 'k-1', bulan: 7, tahun: 2026, imageBase64: validBase64, mimeType: 'image/jpeg' })
+    );
+    const json = await res.json();
+
+    expect(res.status).toBe(502);
+    expect(json.error).not.toContain('INTERNAL_SECRET_UPSTREAM_DETAIL');
+    expect(global.fetch).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({
+        signal: expect.any(AbortSignal),
+      })
+    );
   });
 });

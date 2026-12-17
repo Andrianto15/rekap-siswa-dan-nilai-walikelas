@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { buildMonthlyCountsMap } from '@/lib/kehadiran-keseluruhan';
+import { checkRateLimit } from '@/lib/rate-limit';
 import {
   buildGeminiOcrRequestPayload,
   matchOcrRowsToSiswa,
@@ -8,6 +9,10 @@ import {
   validateOcrImagePayload,
 } from '@/lib/kehadiran-ocr';
 import type { KehadiranKeseluruhan, Siswa } from '@/lib/types';
+
+const OCR_RATE_LIMIT = 10;
+const OCR_RATE_WINDOW_MS = 10 * 60 * 1000;
+const OCR_FETCH_TIMEOUT_MS = 30_000;
 
 export async function POST(request: Request) {
   try {
@@ -66,7 +71,14 @@ export async function POST(request: Request) {
       .is('deleted_at', null)
       .single();
 
-    const isAdmin = currentProfile?.role === 'admin';
+    if (!currentProfile) {
+      return NextResponse.json(
+        { error: 'Forbidden: Profil pengguna tidak aktif.' },
+        { status: 403 }
+      );
+    }
+
+    const isAdmin = currentProfile.role === 'admin';
 
     if (!isAdmin) {
       // Non-admin teachers may only scan attendance for their active wali kelas assignment.
@@ -141,6 +153,23 @@ export async function POST(request: Request) {
       tahun,
     });
 
+    const rateLimit = checkRateLimit(`ocr:${user.id}`, {
+      limit: OCR_RATE_LIMIT,
+      windowMs: OCR_RATE_WINDOW_MS,
+    });
+    if (!rateLimit.allowed) {
+      return NextResponse.json(
+        {
+          error: 'Terlalu banyak permintaan scan OCR. Silakan coba beberapa menit lagi.',
+          code: 'RATE_LIMITED',
+        },
+        {
+          status: 429,
+          headers: { 'Retry-After': String(rateLimit.retryAfterSeconds) },
+        }
+      );
+    }
+
     const geminiRes = await fetch(endpoint, {
       method: 'POST',
       headers: {
@@ -148,6 +177,7 @@ export async function POST(request: Request) {
         'x-goog-api-key': apiKey,
       },
       body: JSON.stringify(geminiPayload),
+      signal: AbortSignal.timeout(OCR_FETCH_TIMEOUT_MS),
     });
 
     const geminiJson = await geminiRes.json().catch(() => null);
@@ -164,12 +194,9 @@ export async function POST(request: Request) {
         );
       }
 
-      const upstreamMessage =
-        (geminiJson as { error?: { message?: string } })?.error?.message ||
-        'Gagal memproses gambar dengan Gemini Vision.';
       return NextResponse.json(
         {
-          error: upstreamMessage,
+          error: 'Gagal memproses gambar dengan Gemini Vision. Silakan coba lagi atau gunakan mode OCR Browser.',
           code: 'OCR_FAILED',
         },
         { status: 502 }
@@ -187,10 +214,10 @@ export async function POST(request: Request) {
       engine: 'gemini',
       ...matched,
     });
-  } catch (err: unknown) {
+  } catch {
     return NextResponse.json(
       {
-        error: (err as Error).message || 'Terjadi kesalahan saat memproses scan OCR.',
+        error: 'Terjadi kesalahan saat memproses scan OCR.',
         code: 'OCR_FAILED',
       },
       { status: 500 }
