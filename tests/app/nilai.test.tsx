@@ -13,15 +13,18 @@ jest.mock('@/components/ui/Toast', () => ({
   }),
 }));
 
+let mockUser = { id: 'admin-1', email: 'admin@example.com' };
+let mockIsAdmin = true;
+
 jest.mock('@/hooks/useAuth', () => ({
   useAuth: () => ({
-    user: { id: 'admin-1', email: 'admin@example.com' },
+    user: mockUser,
   }),
 }));
 
 jest.mock('@/hooks/useRole', () => ({
   useRole: () => ({
-    isAdmin: true,
+    isAdmin: mockIsAdmin,
   }),
 }));
 
@@ -38,7 +41,7 @@ const mockState = {
     { id: 'k-3', nama: 'X IPA 3' }, // Empty class
   ],
   mapel: [{ id: 'm-1', nama: 'Matematika' }],
-  komponen_nilai: [{ id: 'komp-1', mapel_id: 'm-1', semester_id: 'sem-1', nama: 'UH 1', bobot: 100, urutan: 1 }],
+  komponen_nilai: [{ id: 'komp-1', mapel_id: 'm-1', guru_id: 'admin-1', semester_id: 'sem-1', nama: 'UH 1', bobot: 100, urutan: 1 }],
   siswa: [
     { id: 's-1', nis: '101', nisn: '001', nama: 'Ani', jenis_kelamin: 'P', kelas_id: 'k-1', semester_id: 'sem-1' },
     { id: 's-3', nis: '103', nisn: '003', nama: 'Zaki', jenis_kelamin: 'L', kelas_id: 'k-1', semester_id: 'sem-1' },
@@ -103,10 +106,20 @@ jest.mock('@/lib/supabase/client', () => ({
 describe('RekapNilaiPage Excel Export Options', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockUser = { id: 'admin-1', email: 'admin@example.com' };
+    mockIsAdmin = true;
+    mockState.komponen_nilai = [
+      { id: 'komp-1', mapel_id: 'm-1', guru_id: 'admin-1', semester_id: 'sem-1', nama: 'UH 1', bobot: 100, urutan: 1 },
+    ];
     mockState.siswa = [
       { id: 's-1', nis: '101', nisn: '001', nama: 'Ani', jenis_kelamin: 'P', kelas_id: 'k-1', semester_id: 'sem-1' },
       { id: 's-3', nis: '103', nisn: '003', nama: 'Zaki', jenis_kelamin: 'L', kelas_id: 'k-1', semester_id: 'sem-1' },
       { id: 's-2', nis: '102', nisn: '002', nama: 'Budi', jenis_kelamin: 'L', kelas_id: 'k-2', semester_id: 'sem-1' },
+    ];
+    mockState.nilai = [
+      { id: 'n-1', siswa_id: 's-1', komponen_nilai_id: 'komp-1', semester_id: 'sem-1', nilai: 88 },
+      { id: 'n-3', siswa_id: 's-3', komponen_nilai_id: 'komp-1', semester_id: 'sem-1', nilai: 98 },
+      { id: 'n-2', siswa_id: 's-2', komponen_nilai_id: 'komp-1', semester_id: 'sem-1', nilai: 95 },
     ];
   });
 
@@ -181,5 +194,60 @@ describe('RekapNilaiPage Excel Export Options', () => {
       );
     });
     expect(exportMultiSheetToExcel).not.toHaveBeenCalled();
+  });
+
+  it('chunks multi-class export queries for more than 100 students without truncation', async () => {
+    mockState.siswa = Array.from({ length: 120 }, (_, i) => ({
+      id: `s-${i + 1}`,
+      nis: String(1000 + i),
+      nisn: String(2000 + i),
+      nama: `Siswa ${String(i + 1).padStart(3, '0')}`,
+      jenis_kelamin: 'L',
+      kelas_id: i < 60 ? 'k-1' : 'k-2',
+      semester_id: 'sem-1',
+    }));
+    mockState.nilai = mockState.siswa.map((s, i) => ({
+      id: `n-${i + 1}`,
+      siswa_id: s.id,
+      komponen_nilai_id: 'komp-1',
+      semester_id: 'sem-1',
+      nilai: 80 + (i % 20),
+    }));
+
+    render(<RekapNilaiPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Siswa 001')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Unduh Excel/i }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /Semua Kelas/i }));
+
+    await waitFor(() => {
+      expect(exportMultiSheetToExcel).toHaveBeenCalledTimes(1);
+    });
+
+    const [, sheets] = (exportMultiSheetToExcel as jest.Mock).mock.calls[0];
+    expect(sheets).toHaveLength(2);
+    expect(sheets[0].data).toHaveLength(60);
+    expect(sheets[1].data).toHaveLength(60);
+    // Ensure student #120 (in second chunk >100) still has its score, not '-'
+    expect(sheets[1].data[59][4]).toBe(99);
+  });
+
+  it('scopes komponen_nilai to current guru_id for non-admin teachers', async () => {
+    mockUser = { id: 'guru-1', email: 'guru1@example.com' };
+    mockIsAdmin = false;
+    mockState.komponen_nilai = [
+      { id: 'komp-g1', mapel_id: 'm-1', guru_id: 'guru-1', semester_id: 'sem-1', nama: 'UH Guru 1', bobot: 100, urutan: 1 },
+      { id: 'komp-g2', mapel_id: 'm-1', guru_id: 'guru-2', semester_id: 'sem-1', nama: 'UH Guru 2', bobot: 100, urutan: 1 },
+    ];
+
+    render(<RekapNilaiPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText('UH Guru 1')).toBeInTheDocument();
+    });
+    expect(screen.queryByText('UH Guru 2')).not.toBeInTheDocument();
   });
 });

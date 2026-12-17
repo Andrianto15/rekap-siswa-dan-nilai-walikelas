@@ -123,3 +123,17 @@
   - Seluruh 51 test suites lulus (342 tests passed), `tsc --noEmit` 0 error, `npm run lint` 0 error.
 - **PRD**:
   - Memperbarui Bagian 9 `doc/PRD.md` sesuai perbaikan integritas data dan API Batch 2.
+
+## Versi 0.3.48
+### Perbaikan Skala Multi-Kelas & Isolasi Komponen Guru (Audit Batch 3: 11–13)
+- **Chunked Multi-Class Excel Export (`src/app/(dashboard)/nilai/page.tsx`)**:
+  - Mengubah query ekspor `Semua Kelas` menjadi bertahap per 5 kelas dan per 100 siswa menggunakan `chunkArray` agar tidak terpotong batas 1.000 baris PostgREST.
+- **Batched Updates Upload Nilai (`src/components/nilai/UploadNilaiModal.tsx`)**:
+  - Memproses pembaruan `nilai` dan `nilai_akhir` secara ber-batch (`chunkArray(..., 20)`) untuk mencegah ratusan HTTP `PATCH` serentak saat upload cakupan `Per Tingkat`.
+- **Isolasi Komponen Nilai per Guru (`src/app/(dashboard)/nilai/page.tsx`, `src/app/(dashboard)/nilai/input/page.tsx`)**:
+  - Memfilter `komponen_nilai` berdasarkan `guru_id` untuk non-admin sehingga guru berbeda pada mata pelajaran yang sama tidak saling bentrok urutan maupun batas 5 komponen.
+- **Testing & QA**:
+  - Menambahkan unit test chunking >100 siswa & isolasi `guru_id` di `tests/app/nilai.test.tsx`, serta batching >20 update di `tests/components/upload-nilai-modal.test.tsx`.
+  - Seluruh 51 test suites lulus (345 tests passed), `tsc --noEmit` 0 error, `npm run lint` 0 error.
+- **PRD**:
+  - Memperbarui Bagian 9 `doc/PRD.md` dengan spesifikasi skala multi-kelas dan isolasi komponen nilai guru.

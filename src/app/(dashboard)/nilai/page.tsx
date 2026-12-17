@@ -26,6 +26,7 @@ import {
   buildRekapNilaiSheetData,
   getPredikatInfo,
 } from '@/lib/rekap-nilai-export';
+import { chunkArray } from '@/lib/nilai-excel';
 import { formatNumber } from '@/lib/utils';
 import type { Siswa, Kelas, Mapel, Semester, KomponenNilai, Nilai, NilaiAkhir, Kehadiran, GuruKelas, GuruMapel, RekapNilaiSiswa } from '@/lib/types';
 
@@ -145,20 +146,25 @@ export default function RekapNilaiPage() {
   const fetchKomponen = useCallback(async () => {
     if (!selectedMapelId || !activeSemester) return;
     try {
-      const { data, error } = await supabase
+      let query = supabase
         .from('komponen_nilai')
         .select('*')
         .eq('mapel_id', selectedMapelId)
         .eq('semester_id', activeSemester.id)
-        .is('deleted_at', null)
-        .order('urutan', { ascending: true });
+        .is('deleted_at', null);
+
+      if (!isAdmin && user?.id) {
+        query = query.eq('guru_id', user.id);
+      }
+
+      const { data, error } = await query.order('urutan', { ascending: true });
 
       if (error) throw error;
       setKomponenList(data || []);
     } catch (err: unknown) {
       toastError('Gagal Memuat Komponen', (err as Error).message);
     }
-  }, [supabase, selectedMapelId, activeSemester, toastError]);
+  }, [supabase, selectedMapelId, activeSemester, isAdmin, user, toastError]);
 
   // 3. Fetch grading, ranking, and subject attendance records
   const fetchGradingRecords = useCallback(async () => {
@@ -320,16 +326,19 @@ export default function RekapNilaiPage() {
     try {
       const kelasIds = kelasList.map((k) => k.id);
 
-      const { data: allStudents, error: sError } = await supabase
-        .from('siswa')
-        .select('*')
-        .eq('semester_id', activeSemester.id)
-        .in('kelas_id', kelasIds)
-        .is('deleted_at', null)
-        .order('nama', { ascending: true });
+      const students: Siswa[] = [];
+      for (const kelasChunk of chunkArray(kelasIds, 5)) {
+        const { data: chunkStudents, error: sError } = await supabase
+          .from('siswa')
+          .select('*')
+          .eq('semester_id', activeSemester.id)
+          .in('kelas_id', kelasChunk)
+          .is('deleted_at', null)
+          .order('nama', { ascending: true });
 
-      if (sError) throw sError;
-      const students = (allStudents || []) as Siswa[];
+        if (sError) throw sError;
+        if (chunkStudents) students.push(...(chunkStudents as Siswa[]));
+      }
 
       if (!students.length) {
         toastError('Tidak Ada Data', 'Tidak ada data siswa di seluruh kelas untuk diekspor.');
@@ -339,39 +348,46 @@ export default function RekapNilaiPage() {
       const allStudentIds = students.map((s) => s.id);
       const komponenIds = komponenList.map((k) => k.id);
 
-      const [nilaiRes, nilaiAkhirRes, attRes] = await Promise.all([
-        komponenIds.length > 0
-          ? supabase
-              .from('nilai')
-              .select('*')
-              .eq('semester_id', activeSemester.id)
-              .in('komponen_nilai_id', komponenIds)
-              .in('siswa_id', allStudentIds)
-              .is('deleted_at', null)
-          : Promise.resolve({ data: [], error: null }),
-        supabase
-          .from('nilai_akhir')
-          .select('*')
-          .eq('mapel_id', selectedMapelId)
-          .eq('semester_id', activeSemester.id)
-          .in('siswa_id', allStudentIds)
-          .is('deleted_at', null),
-        supabase
-          .from('kehadiran')
-          .select('*')
-          .eq('semester_id', activeSemester.id)
-          .eq('mapel_id', selectedMapelId)
-          .in('siswa_id', allStudentIds)
-          .is('deleted_at', null),
-      ]);
+      const allNilai: Nilai[] = [];
+      const allNilaiAkhir: NilaiAkhir[] = [];
+      const allAttendance: Kehadiran[] = [];
 
-      if (nilaiRes.error) throw nilaiRes.error;
-      if (nilaiAkhirRes.error) throw nilaiAkhirRes.error;
-      if (attRes.error) throw attRes.error;
+      // Query in chunks of 100 students so multi-class exports never hit PostgREST's 1,000-row cap.
+      for (const studentChunk of chunkArray(allStudentIds, 100)) {
+        const [nilaiRes, nilaiAkhirRes, attRes] = await Promise.all([
+          komponenIds.length > 0
+            ? supabase
+                .from('nilai')
+                .select('*')
+                .eq('semester_id', activeSemester.id)
+                .in('komponen_nilai_id', komponenIds)
+                .in('siswa_id', studentChunk)
+                .is('deleted_at', null)
+            : Promise.resolve({ data: [], error: null }),
+          supabase
+            .from('nilai_akhir')
+            .select('*')
+            .eq('mapel_id', selectedMapelId)
+            .eq('semester_id', activeSemester.id)
+            .in('siswa_id', studentChunk)
+            .is('deleted_at', null),
+          supabase
+            .from('kehadiran')
+            .select('*')
+            .eq('semester_id', activeSemester.id)
+            .eq('mapel_id', selectedMapelId)
+            .in('siswa_id', studentChunk)
+            .is('deleted_at', null),
+        ]);
 
-      const allNilai = (nilaiRes.data || []) as unknown as Nilai[];
-      const allNilaiAkhir = (nilaiAkhirRes.data || []) as unknown as NilaiAkhir[];
-      const allAttendance = (attRes.data || []) as unknown as Kehadiran[];
+        if (nilaiRes.error) throw nilaiRes.error;
+        if (nilaiAkhirRes.error) throw nilaiAkhirRes.error;
+        if (attRes.error) throw attRes.error;
+
+        if (nilaiRes.data) allNilai.push(...(nilaiRes.data as unknown as Nilai[]));
+        if (nilaiAkhirRes.data) allNilaiAkhir.push(...(nilaiAkhirRes.data as unknown as NilaiAkhir[]));
+        if (attRes.data) allAttendance.push(...(attRes.data as unknown as Kehadiran[]));
+      }
 
       const sheets = kelasList
         .map((kelas) => {

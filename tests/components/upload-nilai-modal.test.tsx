@@ -553,4 +553,74 @@ describe('UploadNilaiModal (2-step Upload -> Preview -> Simpan)', () => {
       [['2001', 'Citra', 'XI TKJ 2', '', '', '', '', '']]
     );
   });
+
+  it('updates more than 20 existing student scores cleanly in sequential batches', async () => {
+    const manyStudents = Array.from({ length: 25 }, (_, i) => ({
+      id: `s-${i + 1}`,
+      nis: String(1001 + i),
+      nama: `Siswa ${i + 1}`,
+    }));
+    const existingNilai = manyStudents.map((s, i) => ({
+      id: `nilai-${i + 1}`,
+      siswa_id: s.id,
+      komponen_nilai_id: 'k-1',
+      nilai: 70,
+      deleted_at: null,
+    }));
+    const existingNilaiAkhir = manyStudents.map((s, i) => ({
+      id: `na-${i + 1}`,
+      siswa_id: s.id,
+      rata_rata: 70,
+      nilai_akhir: 70,
+      deleted_at: null,
+    }));
+
+    (parseExcelFile as jest.Mock).mockResolvedValue(
+      manyStudents.map((s) => ({
+        NIS: s.nis,
+        Nama: s.nama,
+        Kelas: 'XI TKJ 1',
+        'Nilai 1': 85,
+      }))
+    );
+
+    const { client, calls } = createMockSupabase({
+      existingNilai,
+      existingNilaiAkhir,
+    });
+    const onSuccess = jest.fn();
+
+    render(
+      <UploadNilaiModal
+        isOpen={true}
+        onClose={jest.fn()}
+        supabase={client as never}
+        userId="g-1"
+        activeSemester={activeSemester}
+        currentKelas={currentKelas}
+        currentMapel={currentMapel}
+        siswaList={manyStudents}
+        komponenList={fullKomponenList}
+        onSuccess={onSuccess}
+      />
+    );
+
+    const input = document.getElementById('upload-nilai-excel-input') as HTMLInputElement;
+    const file = new File(['dummy'], 'batch25.xlsx', {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    });
+    fireEvent.change(input, { target: { files: [file] } });
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Simpan Nilai/i })).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Nilai/i }));
+
+    await waitFor(() => {
+      expect(onSuccess).toHaveBeenCalledTimes(1);
+    });
+    expect(calls.nilaiUpdate).toHaveLength(25);
+    expect(calls.nilaiAkhirUpdate).toHaveLength(25);
+  });
 });

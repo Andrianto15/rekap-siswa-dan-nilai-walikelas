@@ -484,9 +484,9 @@ export function UploadNilaiModal({
         if (insertNilaiErr) throw insertNilaiErr;
       }
 
-      if (plan.nilaiToUpdate.length > 0) {
+      for (const updateChunk of chunkArray(plan.nilaiToUpdate, 20)) {
         const updateResults = await Promise.all(
-          plan.nilaiToUpdate.map((item) =>
+          updateChunk.map((item) =>
             supabase
               .from('nilai')
               .update({
@@ -506,9 +506,9 @@ export function UploadNilaiModal({
         if (insertNAErr) throw insertNAErr;
       }
 
-      if (plan.nilaiAkhirToUpdate.length > 0) {
+      for (const updateNAChunk of chunkArray(plan.nilaiAkhirToUpdate, 20)) {
         const naUpdateResults = await Promise.all(
-          plan.nilaiAkhirToUpdate.map((item) =>
+          updateNAChunk.map((item) =>
             supabase
               .from('nilai_akhir')
               .update({

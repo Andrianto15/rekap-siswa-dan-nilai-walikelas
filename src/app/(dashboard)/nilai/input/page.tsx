@@ -150,20 +150,25 @@ export default function InputNilaiPage() {
   const fetchKomponen = useCallback(async () => {
     if (!selectedMapelId || !activeSemester) return;
     try {
-      const { data, error } = await supabase
+      let query = supabase
         .from('komponen_nilai')
         .select('*')
         .eq('mapel_id', selectedMapelId)
         .eq('semester_id', activeSemester.id)
-        .is('deleted_at', null)
-        .order('urutan', { ascending: true });
+        .is('deleted_at', null);
+
+      if (!isAdmin && user?.id) {
+        query = query.eq('guru_id', user.id);
+      }
+
+      const { data, error } = await query.order('urutan', { ascending: true });
 
       if (error) throw error;
       setKomponenList(data || []);
     } catch (err: unknown) {
       toastError('Gagal Memuat Komponen Nilai', (err as Error).message);
     }
-  }, [supabase, selectedMapelId, activeSemester, toastError]);
+  }, [supabase, selectedMapelId, activeSemester, isAdmin, user, toastError]);
 
   // 3. Fetch students and existing scores
   const fetchGradingData = useCallback(async () => {
