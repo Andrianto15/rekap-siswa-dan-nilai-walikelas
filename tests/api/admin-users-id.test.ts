@@ -104,7 +104,7 @@ describe('API /api/admin/users/[id]', () => {
       expect(json.error).toBe('Tidak dapat menghapus akun Anda sendiri');
     });
 
-    it('should successfully soft-delete target user profile', async () => {
+    it('should successfully soft-delete target user profile and ban auth user', async () => {
       const req = new Request('http://localhost/api/admin/users/target-user-1', {
         method: 'DELETE',
       });
@@ -119,6 +119,32 @@ describe('API /api/admin/users/[id]', () => {
       expect(mockAdminClient.from().update).toHaveBeenCalledWith(
         expect.objectContaining({
           deleted_at: expect.any(String),
+        })
+      );
+      expect(mockAdminClient.auth.admin.updateUserById).toHaveBeenCalledWith('target-user-1', {
+        ban_duration: '876000h',
+      });
+    });
+
+    it('should rollback soft-delete if auth user ban fails', async () => {
+      mockAdminClient.auth.admin.updateUserById.mockResolvedValueOnce({
+        data: null,
+        error: { message: 'Ban failed' },
+      });
+
+      const req = new Request('http://localhost/api/admin/users/target-user-1', {
+        method: 'DELETE',
+      });
+
+      const params = Promise.resolve({ id: 'target-user-1' });
+      const response = await DELETE(req, { params });
+      const json = await response.json();
+
+      expect(response.status).toBe(500);
+      expect(json.error).toBe('Ban failed');
+      expect(mockAdminClient.from().update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          deleted_at: null,
         })
       );
     });

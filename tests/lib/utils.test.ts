@@ -1,4 +1,4 @@
-import { cn, formatDate, formatShortDate, formatNumber } from '@/lib/utils';
+import { cn, formatDate, formatShortDate, formatNumber, sanitizeRedirectPath } from '@/lib/utils';
 
 describe('utils.ts', () => {
   describe('cn', () => {
@@ -71,6 +71,23 @@ describe('utils.ts', () => {
       expect(formatNumber(85.1234, 2)).toBe('85.12');
       expect(formatNumber(85.1234, 0)).toBe('85');
       expect(formatNumber(85.1234, 3)).toBe('85.123');
+    });
+  });
+
+  describe('sanitizeRedirectPath', () => {
+    it('allows valid internal paths', () => {
+      expect(sanitizeRedirectPath('/siswa')).toBe('/siswa');
+      expect(sanitizeRedirectPath('/nilai?tab=1')).toBe('/nilai?tab=1');
+    });
+
+    it('blocks external URLs, protocol-relative paths, and empty values', () => {
+      expect(sanitizeRedirectPath('//evil.com')).toBe('/dashboard');
+      expect(sanitizeRedirectPath('/\\evil.com')).toBe('/dashboard');
+      expect(sanitizeRedirectPath('https://evil.com/phishing')).toBe('/dashboard');
+      expect(sanitizeRedirectPath('javascript:alert(1)')).toBe('/dashboard');
+      expect(sanitizeRedirectPath('')).toBe('/dashboard');
+      expect(sanitizeRedirectPath(null)).toBe('/dashboard');
+      expect(sanitizeRedirectPath(undefined)).toBe('/dashboard');
     });
   });
 });

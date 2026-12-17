@@ -28,3 +28,14 @@ export function formatNumber(num: number | null | undefined, decimals = 1): stri
   if (num === null || num === undefined || isNaN(num)) return '-';
   return Number(num).toFixed(decimals);
 }
+
+/**
+ * Sanitize an internal redirect path to prevent open redirect attacks.
+ */
+export function sanitizeRedirectPath(path: string | null | undefined): string {
+  if (!path || typeof path !== 'string') return '/dashboard';
+  if (path.startsWith('/') && !path.startsWith('//') && !path.startsWith('/\\') && !path.includes(':')) {
+    return path;
+  }
+  return '/dashboard';
+}

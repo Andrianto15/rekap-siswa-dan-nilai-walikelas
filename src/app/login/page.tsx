@@ -7,13 +7,14 @@ import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { useToast } from '@/components/ui/Toast';
+import { sanitizeRedirectPath } from '@/lib/utils';
 
 import packageJson from '../../../package.json';
 
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const redirectUrl = searchParams.get('redirect') || '/dashboard';
+  const redirectUrl = sanitizeRedirectPath(searchParams.get('redirect'));
   const errorParam = searchParams.get('error');
 
   const { error: toastError, success: toastSuccess } = useToast();
@@ -39,7 +40,7 @@ function LoginForm() {
       }
 
       if (data.user) {
-        // Fetch user profile to verify role
+        // Fetch active profile; soft-deleted accounts have deleted_at != null so single() returns null.
         const { data: profile } = await supabase
           .from('profiles')
           .select('role')
@@ -47,17 +48,16 @@ function LoginForm() {
           .is('deleted_at', null)
           .single();
 
-        toastSuccess('Berhasil Masuk', 'Selamat datang kembali!');
-
-        // Role-based target redirect
-        if (redirectUrl && redirectUrl !== '/login') {
-          router.push(redirectUrl);
-        } else if (profile?.role === 'admin') {
-          router.push('/dashboard');
-        } else {
-          router.push('/dashboard');
+        if (!profile) {
+          await supabase.auth.signOut();
+          toastError('Akun Tidak Aktif', 'Akun Anda telah dinonaktifkan. Hubungi administrator.');
+          setLoading(false);
+          return;
         }
 
+        toastSuccess('Berhasil Masuk', 'Selamat datang kembali!');
+
+        router.push(redirectUrl !== '/login' ? redirectUrl : '/dashboard');
         router.refresh();
       }
     } catch (err: unknown) {

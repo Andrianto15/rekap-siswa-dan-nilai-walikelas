@@ -112,16 +112,37 @@ export async function DELETE(
     const supabaseAdmin = await createAdminClient();
 
     // Soft delete profile
+    const nowIso = new Date().toISOString();
     const { error: deleteError } = await supabaseAdmin
       .from('profiles')
       .update({
-        deleted_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
+        deleted_at: nowIso,
+        updated_at: nowIso,
       })
       .eq('id', id);
 
     if (deleteError) {
       return NextResponse.json({ error: deleteError.message }, { status: 400 });
+    }
+
+    // Ban the auth user so deleted users/admins cannot sign in or reuse existing sessions.
+    const { error: banError } = await supabaseAdmin.auth.admin.updateUserById(id, {
+      ban_duration: '876000h',
+    });
+
+    if (banError) {
+      await supabaseAdmin
+        .from('profiles')
+        .update({
+          deleted_at: null,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', id);
+
+      return NextResponse.json(
+        { error: banError.message || 'Gagal menonaktifkan akun auth pengguna' },
+        { status: 500 }
+      );
     }
 
     return NextResponse.json({ success: true, message: 'User berhasil dihapus' });

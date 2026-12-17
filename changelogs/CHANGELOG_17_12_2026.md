@@ -85,3 +85,22 @@
   - Memigrasikan kelas hex brand ke token `brand` dan mengganti `Math.random()` pada `Toast.tsx` dengan counter deterministik.
 - **Testing & QA**:
   - Menambahkan `tests/components/impeccable-p2-p3.test.tsx` serta memverifikasi seluruh test suite, TypeScript, dan ESLint.
+
+## Versi 0.3.46
+### Perbaikan Keamanan RLS, Auth Ban, Open Redirect, & Safe Save Presensi (Audit 1–5)
+- **Hardening RLS & Soft-Delete (`supabase/migrations/20261217000001_harden_rls_soft_delete_and_attendance.sql`, `supabase/schema.sql`)**:
+  - Memperbarui `public.is_admin()` agar memeriksa `deleted_at is null`.
+  - Menambahkan filter `deleted_at is null` pada relasi `guru_kelas`, `guru_mapel`, `siswa`, dan `komponen_nilai` di kebijakan RLS tabel `siswa`, `kehadiran`, `komponen_nilai`, `nilai`, dan `nilai_akhir`.
+  - Membatasi kebijakan `SELECT` pada tabel `nilai` dan `nilai_akhir` hanya untuk Admin, Wali Kelas aktif, atau Guru Mapel aktif.
+  - Membuka kebijakan mutasi tabel `kehadiran` untuk `guru_mapel` aktif khusus presensi mapel (`mapel_id is not null`).
+- **Auth Ban & Proteksi Login (`src/app/api/admin/users/[id]/route.ts`, `src/app/login/page.tsx`, `src/app/auth/callback/route.ts`, `src/lib/utils.ts`)**:
+  - Mem-ban user Auth (`ban_duration: '876000h'`) saat akun dihapus via `DELETE /api/admin/users/[id]` dengan rollback otomatis jika ban gagal.
+  - Menolak login jika profil aktif (`deleted_at is null`) tidak ditemukan dengan memanggil `signOut()`.
+  - Mengekstrak `sanitizeRedirectPath` ke `src/lib/utils.ts` dan menerapkannya di `/login` dan `/auth/callback` untuk mencegah Open Redirect.
+- **Diff-Based Safe Save Presensi (`src/lib/kehadiran-save.ts`, `src/app/(dashboard)/kehadiran/input/page.tsx`)**:
+  - Mengganti pola hapus-semua-lalu-insert pada `handleSaveDaily` dan `handleSaveGrid` dengan `partitionKehadiranSave` + `applyKehadiranSavePlan` yang hanya mengubah sel yang berubah dan memeriksa `{ error }` di setiap langkah.
+- **Testing & QA**:
+  - Menambahkan `tests/lib/kehadiran-save.test.ts` serta memperbarui `tests/supabase/rls-security-schema.test.ts`, `tests/api/admin-users-id.test.ts`, dan `tests/lib/utils.test.ts`.
+  - Seluruh 51 test suites lulus (334 tests passed), `tsc --noEmit` 0 error, `npm run lint` 0 error.
+- **PRD**:
+  - Memperbarui Bagian 9 `doc/PRD.md` sesuai kebijakan RLS, proteksi login, dan penyimpanan presensi terbaru.

@@ -131,4 +131,53 @@ describe('Database Security Schema & Migration (SEC-01 to SEC-04)', () => {
       expect(schemaContent).toMatch(/Kehadiran keseluruhan manageable by admin or wali kelas/i);
     });
   });
+
+  describe('hardened RLS soft-delete, grade SELECT isolation, & subject attendance writes', () => {
+    const hardenMigrationPath = path.join(
+      rootDir,
+      'supabase/migrations/20261217000001_harden_rls_soft_delete_and_attendance.sql'
+    );
+
+    it('migration file must exist', () => {
+      expect(fs.existsSync(hardenMigrationPath)).toBe(true);
+    });
+
+    it('is_admin() must check deleted_at is null in migration and schema.sql', () => {
+      const migration = fs.readFileSync(hardenMigrationPath, 'utf-8');
+      const schemaContent = fs.readFileSync(schemaPath, 'utf-8');
+
+      for (const sql of [migration, schemaContent]) {
+        expect(sql).toMatch(
+          /create or replace function public\.is_admin\(\)[\s\S]*?deleted_at is null/i
+        );
+      }
+    });
+
+    it('restricts nilai and nilai_akhir SELECT without using (true)', () => {
+      const migration = fs.readFileSync(hardenMigrationPath, 'utf-8');
+      const schemaContent = fs.readFileSync(schemaPath, 'utf-8');
+
+      const openNilaiSelect = /on\s+public\.nilai\s+for select\s+to authenticated\s+using\s*\(\s*true\s*\)/i;
+      const openNASelect = /on\s+public\.nilai_akhir\s+for select\s+to authenticated\s+using\s*\(\s*true\s*\)/i;
+
+      expect(schemaContent).not.toMatch(openNilaiSelect);
+      expect(schemaContent).not.toMatch(openNASelect);
+      expect(migration).toMatch(/Nilai viewable by admin, wali kelas, or guru mapel/i);
+      expect(migration).toMatch(/Nilai akhir viewable by admin, wali kelas, or guru mapel/i);
+      expect(schemaContent).toMatch(/Nilai viewable by admin, wali kelas, or guru mapel/i);
+      expect(schemaContent).toMatch(/Nilai akhir viewable by admin, wali kelas, or guru mapel/i);
+    });
+
+    it('allows active guru_mapel writes on kehadiran when mapel_id is not null and enforces deleted_at is null', () => {
+      const migration = fs.readFileSync(hardenMigrationPath, 'utf-8');
+      const schemaContent = fs.readFileSync(schemaPath, 'utf-8');
+
+      for (const sql of [migration, schemaContent]) {
+        expect(sql).toMatch(/Kehadiran manageable by admin, wali kelas, or guru mapel/i);
+        expect(sql).toMatch(/gk\.deleted_at is null/i);
+        expect(sql).toMatch(/gm\.deleted_at is null/i);
+        expect(sql).toMatch(/kn\.deleted_at is null/i);
+      }
+    });
+  });
 });

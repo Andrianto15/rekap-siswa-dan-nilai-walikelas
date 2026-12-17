@@ -45,6 +45,7 @@ import {
   sanitizeAttendanceCount,
   type KehadiranCounts,
 } from '@/lib/kehadiran-keseluruhan';
+import { partitionKehadiranSave, type ExistingKehadiranRecord } from '@/lib/kehadiran-save';
 
 function InputKehadiranContent() {
   const supabase = useMemo(() => createClient(), []);
@@ -533,7 +534,38 @@ function InputKehadiranContent() {
     toastInfo('Tandai Hadir', 'Semua siswa ditandai hadir.');
   };
 
-  // Save Daily Attendance (Absence-Only pattern)
+  const applyKehadiranSavePlan = async (
+    plan: ReturnType<typeof partitionKehadiranSave>,
+    nowIso: string
+  ) => {
+    if (plan.toSoftDeleteIds.length > 0) {
+      const { error: deleteErr } = await supabase
+        .from('kehadiran')
+        .update({ deleted_at: nowIso, updated_at: nowIso })
+        .in('id', plan.toSoftDeleteIds);
+      if (deleteErr) throw deleteErr;
+    }
+
+    if (plan.toUpdate.length > 0) {
+      const updateResults = await Promise.all(
+        plan.toUpdate.map((item) =>
+          supabase
+            .from('kehadiran')
+            .update({ status: item.status, updated_at: item.updated_at })
+            .eq('id', item.id)
+        )
+      );
+      const failedUpdate = updateResults.find((res) => res.error);
+      if (failedUpdate?.error) throw failedUpdate.error;
+    }
+
+    if (plan.toInsert.length > 0) {
+      const { error: insertError } = await supabase.from('kehadiran').insert(plan.toInsert);
+      if (insertError) throw insertError;
+    }
+  };
+
+  // Save Daily Attendance (diff-based absence-only pattern)
   const handleSaveDaily = async () => {
     if (!activeSemester || !selectedDate || !siswaList.length) return;
     if (subMode === 'mapel' && !selectedMapelId) {
@@ -544,53 +576,38 @@ function InputKehadiranContent() {
 
     try {
       const siswaIds = siswaList.map((s) => s.id);
+      const nowIso = new Date().toISOString();
+      const mapelId = subMode === 'mapel' ? selectedMapelId : null;
 
-      // 1. Soft delete existing records for this day, students, and mapel/general mode
-      let deleteQuery = supabase
+      let existingQuery = supabase
         .from('kehadiran')
-        .update({
-          deleted_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-        })
+        .select('id, siswa_id, tanggal, status')
         .eq('tanggal', selectedDate)
         .in('siswa_id', siswaIds)
         .eq('semester_id', activeSemester.id)
         .is('deleted_at', null);
 
-      if (subMode === 'mapel') {
-        deleteQuery = deleteQuery.eq('mapel_id', selectedMapelId);
-      } else {
-        deleteQuery = deleteQuery.is('mapel_id', null);
-      }
+      existingQuery = mapelId
+        ? existingQuery.eq('mapel_id', mapelId)
+        : existingQuery.is('mapel_id', null);
 
-      await deleteQuery;
+      const { data: existingData, error: existingErr } = await existingQuery;
+      if (existingErr) throw existingErr;
 
-      // 2. Prepare absence rows only (S, I, A, D)
-      const absenceRows: {
-        siswa_id: string;
-        semester_id: string;
-        mapel_id?: string | null;
-        tanggal: string;
-        status: KehadiranStatus;
-      }[] = [];
-
-      Object.entries(dailyStatusMap).forEach(([siswaId, status]) => {
-        if (status && ['S', 'I', 'A', 'D'].includes(status)) {
-          absenceRows.push({
-            siswa_id: siswaId,
-            semester_id: activeSemester.id,
-            mapel_id: subMode === 'mapel' ? selectedMapelId : null,
-            tanggal: selectedDate,
-            status,
-          });
-        }
+      const desiredMap: Record<string, KehadiranStatus | null> = {};
+      siswaList.forEach((s) => {
+        desiredMap[`${s.id}_${selectedDate}`] = dailyStatusMap[s.id] ?? null;
       });
 
-      // 3. Insert absences if any
-      if (absenceRows.length > 0) {
-        const { error: insertError } = await supabase.from('kehadiran').insert(absenceRows);
-        if (insertError) throw insertError;
-      }
+      const plan = partitionKehadiranSave({
+        existingRecords: (existingData || []) as ExistingKehadiranRecord[],
+        desiredMap,
+        semesterId: activeSemester.id,
+        mapelId,
+        nowIso,
+      });
+
+      await applyKehadiranSavePlan(plan, nowIso);
 
       toastSuccess('Berhasil Disimpan', `Presensi tanggal ${selectedDate} telah diperbarui.`);
       fetchDailyAttendance();
@@ -620,7 +637,7 @@ function InputKehadiranContent() {
     }));
   };
 
-  // Save Monthly Grid Attendance
+  // Save Monthly Grid Attendance (diff-based absence-only pattern)
   const handleSaveGrid = async () => {
     if (!activeSemester || !siswaList.length) return;
     if (subMode === 'mapel' && !selectedMapelId) {
@@ -633,57 +650,43 @@ function InputKehadiranContent() {
       const siswaIds = siswaList.map((s) => s.id);
       const startDate = `${gridYear}-${String(gridMonth).padStart(2, '0')}-01`;
       const endDate = `${gridYear}-${String(gridMonth).padStart(2, '0')}-${String(daysInMonth).padStart(2, '0')}`;
+      const nowIso = new Date().toISOString();
+      const mapelId = subMode === 'mapel' ? selectedMapelId : null;
 
-      // 1. Soft delete all records for this month, students, and mapel/general mode
-      let deleteQuery = supabase
+      let existingQuery = supabase
         .from('kehadiran')
-        .update({
-          deleted_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-        })
+        .select('id, siswa_id, tanggal, status')
         .gte('tanggal', startDate)
         .lte('tanggal', endDate)
         .in('siswa_id', siswaIds)
         .eq('semester_id', activeSemester.id)
         .is('deleted_at', null);
 
-      if (subMode === 'mapel') {
-        deleteQuery = deleteQuery.eq('mapel_id', selectedMapelId);
-      } else {
-        deleteQuery = deleteQuery.is('mapel_id', null);
+      existingQuery = mapelId
+        ? existingQuery.eq('mapel_id', mapelId)
+        : existingQuery.is('mapel_id', null);
+
+      const { data: existingData, error: existingErr } = await existingQuery;
+      if (existingErr) throw existingErr;
+
+      const desiredMap: Record<string, KehadiranStatus | null> = {};
+      for (const s of siswaList) {
+        for (let d = 1; d <= daysInMonth; d++) {
+          const dateStr = `${gridYear}-${String(gridMonth).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+          const key = `${s.id}_${dateStr}`;
+          desiredMap[key] = gridStatusMap[key] ?? null;
+        }
       }
 
-      await deleteQuery;
-
-      // 2. Prepare absence rows
-      const absenceRows: {
-        siswa_id: string;
-        semester_id: string;
-        mapel_id?: string | null;
-        tanggal: string;
-        status: KehadiranStatus;
-      }[] = [];
-
-      Object.entries(gridStatusMap).forEach(([key, status]) => {
-        if (status && ['S', 'I', 'A', 'D'].includes(status)) {
-          const [sId, date] = key.split('_');
-          if (date && date.startsWith(`${gridYear}-${String(gridMonth).padStart(2, '0')}`)) {
-            absenceRows.push({
-              siswa_id: sId,
-              semester_id: activeSemester.id,
-              mapel_id: subMode === 'mapel' ? selectedMapelId : null,
-              tanggal: date,
-              status,
-            });
-          }
-        }
+      const plan = partitionKehadiranSave({
+        existingRecords: (existingData || []) as ExistingKehadiranRecord[],
+        desiredMap,
+        semesterId: activeSemester.id,
+        mapelId,
+        nowIso,
       });
 
-      // 3. Insert absences if any
-      if (absenceRows.length > 0) {
-        const { error: insertError } = await supabase.from('kehadiran').insert(absenceRows);
-        if (insertError) throw insertError;
-      }
+      await applyKehadiranSavePlan(plan, nowIso);
 
       toastSuccess('Berhasil Disimpan', `Presensi bulan ${gridMonth}/${gridYear} telah diperbarui.`);
       fetchMonthlyAttendance();
