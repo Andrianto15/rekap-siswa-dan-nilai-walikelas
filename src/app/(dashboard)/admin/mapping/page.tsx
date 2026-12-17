@@ -9,6 +9,7 @@ import { Modal } from '@/components/ui/Modal';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell, TableEmpty } from '@/components/ui/Table';
 import { useToast } from '@/components/ui/Toast';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
+import { partitionGuruMapelAssignments } from '@/lib/mapping';
 import type { Profile, Kelas, Mapel, Semester, GuruKelas, GuruMapel } from '@/lib/types';
 
 export default function MappingAdminPage() {
@@ -38,7 +39,7 @@ export default function MappingAdminPage() {
   const [isMapelModalOpen, setIsMapelModalOpen] = useState(false);
   const [selectedGuruIdMapel, setSelectedGuruIdMapel] = useState('');
   const [selectedMapelId, setSelectedMapelId] = useState('');
-  const [selectedKelasIdMapel, setSelectedKelasIdMapel] = useState('');
+  const [selectedKelasIdsMapel, setSelectedKelasIdsMapel] = useState<string[]>([]);
   const [submittingMapel, setSubmittingMapel] = useState(false);
 
   // Fetch base metadata: Semesters, Gurus, Kelas, Mapel
@@ -213,49 +214,70 @@ export default function MappingAdminPage() {
     }
   };
 
-  // Save Guru Mapel Mapping
+  const toggleKelasMapel = (kelasId: string) => {
+    setSelectedKelasIdsMapel((prev) =>
+      prev.includes(kelasId) ? prev.filter((id) => id !== kelasId) : [...prev, kelasId]
+    );
+  };
+
+  const handleToggleAllKelasMapel = () => {
+    if (selectedKelasIdsMapel.length === kelasList.length) {
+      setSelectedKelasIdsMapel([]);
+    } else {
+      setSelectedKelasIdsMapel(kelasList.map((k) => k.id));
+    }
+  };
+
+  // Save Guru Mapel Mapping (supports multiple classes at once)
   const handleSaveMapel = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedGuruIdMapel || !selectedMapelId || !selectedKelasIdMapel || !selectedSemesterId) return;
+    if (!selectedGuruIdMapel || !selectedMapelId || selectedKelasIdsMapel.length === 0 || !selectedSemesterId) return;
     setSubmittingMapel(true);
 
     try {
       const { data: existingRows, error: fetchErr } = await supabase
         .from('guru_mapel')
-        .select('id')
+        .select('id, kelas_id, deleted_at')
         .eq('guru_id', selectedGuruIdMapel)
         .eq('mapel_id', selectedMapelId)
-        .eq('kelas_id', selectedKelasIdMapel)
         .eq('semester_id', selectedSemesterId)
-        .order('deleted_at', { ascending: true, nullsFirst: true })
-        .limit(1);
+        .in('kelas_id', selectedKelasIdsMapel);
 
       if (fetchErr) throw fetchErr;
-      const existing = existingRows?.[0];
 
-      let saveError;
-      if (existing) {
-        const { error } = await supabase
+      const nowIso = new Date().toISOString();
+      const { toInsert, toRestoreIds, alreadyActiveCount } = partitionGuruMapelAssignments({
+        guruId: selectedGuruIdMapel,
+        mapelId: selectedMapelId,
+        semesterId: selectedSemesterId,
+        kelasIds: selectedKelasIdsMapel,
+        existingRows: (existingRows || []) as { id: string; kelas_id: string | null; deleted_at?: string | null }[],
+        timestamp: nowIso,
+      });
+
+      if (toRestoreIds.length > 0) {
+        const { error: restoreErr } = await supabase
           .from('guru_mapel')
           .update({
             deleted_at: null,
-            updated_at: new Date().toISOString(),
+            updated_at: nowIso,
           })
-          .eq('id', existing.id);
-        saveError = error;
-      } else {
-        const { error } = await supabase.from('guru_mapel').insert({
-          guru_id: selectedGuruIdMapel,
-          mapel_id: selectedMapelId,
-          kelas_id: selectedKelasIdMapel,
-          semester_id: selectedSemesterId,
-          updated_at: new Date().toISOString(),
-        });
-        saveError = error;
+          .in('id', toRestoreIds);
+        if (restoreErr) throw restoreErr;
       }
 
-      if (saveError) throw saveError;
-      toastSuccess('Berhasil', 'Penugasan Guru Mata Pelajaran berhasil disimpan');
+      if (toInsert.length > 0) {
+        const { error: insertErr } = await supabase.from('guru_mapel').insert(toInsert);
+        if (insertErr) throw insertErr;
+      }
+
+      const savedCount = toRestoreIds.length + toInsert.length;
+      if (savedCount === 0 && alreadyActiveCount > 0) {
+        toastSuccess('Sudah Terdaftar', `${alreadyActiveCount} penugasan kelas sudah aktif sebelumnya`);
+      } else {
+        toastSuccess('Berhasil', `${savedCount} penugasan kelas Guru Mata Pelajaran berhasil disimpan`);
+      }
+
       setIsMapelModalOpen(false);
       fetchMappings(selectedSemesterId);
     } catch (err: unknown) {
@@ -439,7 +461,7 @@ export default function MappingAdminPage() {
               onClick={() => {
                 setSelectedGuruIdMapel('');
                 setSelectedMapelId('');
-                setSelectedKelasIdMapel('');
+                setSelectedKelasIdsMapel([]);
                 setIsMapelModalOpen(true);
               }}
             >
@@ -582,17 +604,50 @@ export default function MappingAdminPage() {
             }))}
           />
 
-          <Select
-            label="Pilih Kelas"
-            value={selectedKelasIdMapel}
-            onChange={(e) => setSelectedKelasIdMapel(e.target.value)}
-            placeholder="-- Pilih Kelas --"
-            required
-            options={kelasList.map((k) => ({
-              value: k.id,
-              label: k.nama,
-            }))}
-          />
+          <fieldset className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <legend className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                Pilih Kelas ({selectedKelasIdsMapel.length} dipilih)
+              </legend>
+              {kelasList.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleToggleAllKelasMapel}
+                  className="min-h-[44px] px-2 text-xs font-semibold text-brand hover:underline cursor-pointer"
+                >
+                  {selectedKelasIdsMapel.length === kelasList.length ? 'Batal Semua' : 'Pilih Semua'}
+                </button>
+              )}
+            </div>
+
+            {kelasList.length === 0 ? (
+              <p className="text-xs text-slate-500 dark:text-slate-400">Belum ada data kelas tersedia.</p>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-52 overflow-y-auto p-1">
+                {kelasList.map((k) => {
+                  const checked = selectedKelasIdsMapel.includes(k.id);
+                  return (
+                    <label
+                      key={k.id}
+                      className={`min-h-[44px] px-3 py-2 rounded-xl border text-xs font-semibold flex items-center gap-2 cursor-pointer transition select-none ${
+                        checked
+                          ? 'bg-brand/10 border-brand text-brand dark:bg-brand/20 dark:border-brand dark:text-slate-100'
+                          : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-brand/50'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleKelasMapel(k.id)}
+                        className="w-4 h-4 rounded border-slate-300 text-brand focus:ring-brand"
+                      />
+                      <span className="truncate">{k.nama}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            )}
+          </fieldset>
 
           <div className="flex justify-end gap-2 pt-4">
             <Button
@@ -603,7 +658,13 @@ export default function MappingAdminPage() {
             >
               Batal
             </Button>
-            <Button type="submit" variant="primary" className="min-h-[44px]" isLoading={submittingMapel}>
+            <Button
+              type="submit"
+              variant="primary"
+              className="min-h-[44px]"
+              isLoading={submittingMapel}
+              disabled={selectedKelasIdsMapel.length === 0}
+            >
               Tugaskan
             </Button>
           </div>
