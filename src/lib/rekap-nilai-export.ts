@@ -1,11 +1,13 @@
 import type {
   Kehadiran,
   KomponenNilai,
+  KonfigurasiPenilaianGuru,
   Nilai,
   NilaiAkhir,
   RekapNilaiSiswa,
   Siswa,
 } from './types';
+import { calculateStudentScore } from './penilaian-config';
 
 export interface BuildRekapNilaiParams {
   siswaList: Siswa[];
@@ -14,6 +16,7 @@ export interface BuildRekapNilaiParams {
   nilaiAkhirList: NilaiAkhir[];
   attendanceRecords: Kehadiran[];
   sortMode: 'ranking' | 'alphabetical';
+  gradingConfig?: Partial<KonfigurasiPenilaianGuru> | null;
 }
 
 /**
@@ -45,11 +48,10 @@ export function buildRekapNilaiList({
   nilaiAkhirList,
   attendanceRecords,
   sortMode,
+  gradingConfig,
 }: BuildRekapNilaiParams): RekapNilaiSiswa[] {
   const rawList: RekapNilaiSiswa[] = siswaList.map((siswa) => {
     const nilaiKomponen: Record<string, number | null> = {};
-    let totalComp = 0;
-    let compCount = 0;
 
     komponenList.forEach((comp) => {
       const record = nilaiList.find(
@@ -57,14 +59,16 @@ export function buildRekapNilaiList({
       );
       if (record && typeof record.nilai === 'number') {
         nilaiKomponen[comp.id] = record.nilai;
-        totalComp += record.nilai;
-        compCount += 1;
       } else {
         nilaiKomponen[comp.id] = null;
       }
     });
 
-    const calculatedAvg = compCount > 0 ? parseFloat((totalComp / compCount).toFixed(1)) : 0;
+    const calculatedAvg = calculateStudentScore({
+      komponenList,
+      studentScores: nilaiKomponen,
+      config: gradingConfig,
+    });
     const finalScoreRecord = nilaiAkhirList.find((na) => na.siswa_id === siswa.id);
     const nilaiAkhir =
       finalScoreRecord && typeof finalScoreRecord.nilai_akhir === 'number'

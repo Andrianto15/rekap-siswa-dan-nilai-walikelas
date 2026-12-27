@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState, useCallback, useMemo } from 'react';
+import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import {
   GraduationCap,
   Settings2,
@@ -11,6 +11,8 @@ import {
   Calculator,
   ArrowLeft,
   FileSpreadsheet,
+  Check,
+  X,
 } from 'lucide-react';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
@@ -29,7 +31,19 @@ import {
   getHumanizedKomponenError,
   getNextAvailableOrder,
 } from '@/lib/komponen-nilai';
-import type { Siswa, Kelas, Mapel, Semester, KomponenNilai, GuruKelas, GuruMapel } from '@/lib/types';
+import {
+  DEFAULT_KONFIGURASI_PENILAIAN,
+  DEFAULT_TUGAS_MISSING_SCORE,
+  DEFAULT_TUGAS_SCORE,
+  buildInitialScoresMapForMode,
+  calculateStudentScore,
+  getMissingDefaultToggleKomponen,
+  isTugasSlot,
+  normalizeKonfigurasiPenilaian,
+  resolveTargetGuruId,
+  type NormalizedKonfigurasiPenilaian,
+} from '@/lib/penilaian-config';
+import type { Siswa, Kelas, Mapel, Semester, KomponenNilai, GuruKelas, GuruMapel, KonfigurasiPenilaianGuru, Nilai } from '@/lib/types';
 
 export default function InputNilaiPage() {
   const supabase = useMemo(() => createClient(), []);
@@ -46,9 +60,16 @@ export default function InputNilaiPage() {
   const [selectedMapelId, setSelectedMapelId] = useState<string>('');
 
   const [siswaList, setSiswaList] = useState<Siswa[]>([]);
+  const [rawNilaiList, setRawNilaiList] = useState<Nilai[]>([]);
   const [komponenList, setKomponenList] = useState<KomponenNilai[]>([]);
+  const [komponenLoadedKey, setKomponenLoadedKey] = useState<string>('');
+  const [mappedGuruId, setMappedGuruId] = useState<string | null>(null);
+  const [mappedGuruLoadedKey, setMappedGuruLoadedKey] = useState<string>('');
+  const [gradingConfig, setGradingConfig] = useState<NormalizedKonfigurasiPenilaian>(DEFAULT_KONFIGURASI_PENILAIAN);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const autoInitRef = useRef<Set<string>>(new Set());
+  const dirtyScoresRef = useRef<boolean>(false);
 
   // Scores matrix: { [siswa_id]: { [komponen_id]: number | '' } }
   const [scoresMap, setScoresMap] = useState<Record<string, Record<string, number | ''>>>({});
@@ -146,9 +167,56 @@ export default function InputNilaiPage() {
     }
   }, [supabase, user, isAdmin, toastError]);
 
+  const activeMappingKey =
+    selectedKelasId && selectedMapelId && activeSemester
+      ? `${selectedKelasId}_${selectedMapelId}_${activeSemester.id}`
+      : '';
+
+  // 1b. For admin, resolve target teacher: guru_mapel -> guru_kelas (wali kelas)
+  const fetchMappedGuru = useCallback(async () => {
+    if (!isAdmin || !selectedKelasId || !selectedMapelId || !activeSemester) {
+      setMappedGuruId(null);
+      setMappedGuruLoadedKey(activeMappingKey);
+      return;
+    }
+    try {
+      const { data: gmData } = await supabase
+        .from('guru_mapel')
+        .select('guru_id')
+        .eq('kelas_id', selectedKelasId)
+        .eq('mapel_id', selectedMapelId)
+        .eq('semester_id', activeSemester.id)
+        .is('deleted_at', null)
+        .limit(1);
+
+      const gmGuruId = Array.isArray(gmData) ? (gmData[0] as { guru_id?: string } | undefined)?.guru_id : undefined;
+      if (gmGuruId) {
+        setMappedGuruId(gmGuruId);
+        setMappedGuruLoadedKey(activeMappingKey);
+        return;
+      }
+
+      const { data: gkData } = await supabase
+        .from('guru_kelas')
+        .select('guru_id')
+        .eq('kelas_id', selectedKelasId)
+        .eq('semester_id', activeSemester.id)
+        .is('deleted_at', null)
+        .limit(1);
+
+      const gkGuruId = Array.isArray(gkData) ? (gkData[0] as { guru_id?: string } | undefined)?.guru_id : undefined;
+      setMappedGuruId(gkGuruId || null);
+    } catch {
+      setMappedGuruId(null);
+    } finally {
+      setMappedGuruLoadedKey(activeMappingKey);
+    }
+  }, [supabase, isAdmin, selectedKelasId, selectedMapelId, activeSemester, activeMappingKey]);
+
   // 2. Fetch components for selected mapel & semester
   const fetchKomponen = useCallback(async () => {
     if (!selectedMapelId || !activeSemester) return;
+    if (isAdmin && mappedGuruLoadedKey !== activeMappingKey) return;
     try {
       let query = supabase
         .from('komponen_nilai')
@@ -159,16 +227,53 @@ export default function InputNilaiPage() {
 
       if (!isAdmin && user?.id) {
         query = query.eq('guru_id', user.id);
+      } else if (isAdmin && mappedGuruId) {
+        query = query.eq('guru_id', mappedGuruId);
       }
 
       const { data, error } = await query.order('urutan', { ascending: true });
 
       if (error) throw error;
       setKomponenList(data || []);
+      setKomponenLoadedKey(`${selectedMapelId}_${activeSemester.id}`);
     } catch (err: unknown) {
       toastError('Gagal Memuat Komponen Nilai', (err as Error).message);
     }
-  }, [supabase, selectedMapelId, activeSemester, isAdmin, user, toastError]);
+  }, [supabase, selectedMapelId, activeSemester, isAdmin, user, mappedGuruId, mappedGuruLoadedKey, activeMappingKey, toastError]);
+
+  const effectiveConfigGuruId = useMemo(
+    () =>
+      resolveTargetGuruId({
+        isAdmin,
+        currentUserId: user?.id,
+        guruMapelGuruId: mappedGuruId,
+        komponenGuruId: komponenList[0]?.guru_id,
+      }),
+    [isAdmin, user, mappedGuruId, komponenList]
+  );
+
+  // 2b. Fetch grading configuration for effective guru & active semester
+  const fetchGradingConfig = useCallback(async () => {
+    if (!activeSemester || !effectiveConfigGuruId) {
+      setGradingConfig(DEFAULT_KONFIGURASI_PENILAIAN);
+      return;
+    }
+    try {
+      const { data, error } = await supabase
+        .from('konfigurasi_penilaian_guru')
+        .select('*')
+        .eq('guru_id', effectiveConfigGuruId)
+        .eq('semester_id', activeSemester.id)
+        .is('deleted_at', null)
+        .limit(1);
+
+      if (error) throw error;
+      const row = Array.isArray(data) ? (data[0] as KonfigurasiPenilaianGuru | undefined) : undefined;
+      setGradingConfig(normalizeKonfigurasiPenilaian(row));
+    } catch {
+      setGradingConfig(DEFAULT_KONFIGURASI_PENILAIAN);
+    }
+  }, [supabase, activeSemester, effectiveConfigGuruId]);
 
   // 3. Fetch students and existing scores
   const fetchGradingData = useCallback(async () => {
@@ -202,18 +307,9 @@ export default function InputNilaiPage() {
 
         if (nError) throw nError;
 
-        // Populate scores map
-        const newScoresMap: Record<string, Record<string, number | ''>> = {};
-        students.forEach((s) => {
-          newScoresMap[s.id] = {};
-        });
-
-        (nData || []).forEach((row) => {
-          if (newScoresMap[row.siswa_id]) {
-            newScoresMap[row.siswa_id][row.komponen_nilai_id] = row.nilai;
-          }
-        });
-        setScoresMap(newScoresMap);
+        // Store raw scores; scoresMap is synced cleanly once komponen & gradingConfig resolve
+        setRawNilaiList((nData || []) as Nilai[]);
+        dirtyScoresRef.current = false;
 
         // 3.3 Get existing final scores (nilai_akhir)
         const { data: naData, error: naError } = await supabase
@@ -235,6 +331,11 @@ export default function InputNilaiPage() {
           newFinalMap[row.siswa_id] = row.nilai_akhir;
         });
         setFinalScoresMap(newFinalMap);
+      } else {
+        setRawNilaiList([]);
+        dirtyScoresRef.current = false;
+        setScoresMap({});
+        setFinalScoresMap({});
       }
     } catch (err: unknown) {
       toastError('Gagal Memuat Data Nilai', (err as Error).message);
@@ -243,9 +344,28 @@ export default function InputNilaiPage() {
     }
   }, [supabase, selectedKelasId, selectedMapelId, activeSemester, toastError]);
 
+  // Sinkronkan scoresMap dari rawNilaiList + komponenList + gradingConfig tanpa menimpa editan user
+  useEffect(() => {
+    if (dirtyScoresRef.current) return;
+    setScoresMap(
+      buildInitialScoresMapForMode({
+        siswaList,
+        komponenList,
+        existingNilai: rawNilaiList,
+        config: gradingConfig,
+      })
+    );
+  }, [siswaList, komponenList, rawNilaiList, gradingConfig]);
+
   useEffect(() => {
     initData();
   }, [initData]);
+
+  useEffect(() => {
+    if (activeMappingKey) {
+      fetchMappedGuru();
+    }
+  }, [activeMappingKey, fetchMappedGuru]);
 
   useEffect(() => {
     if (selectedMapelId && activeSemester) {
@@ -254,13 +374,97 @@ export default function InputNilaiPage() {
   }, [selectedMapelId, activeSemester, fetchKomponen]);
 
   useEffect(() => {
+    if (activeSemester && effectiveConfigGuruId && (!isAdmin || mappedGuruLoadedKey === activeMappingKey)) {
+      fetchGradingConfig();
+    }
+  }, [activeSemester, effectiveConfigGuruId, isAdmin, mappedGuruLoadedKey, activeMappingKey, fetchGradingConfig]);
+
+  // Auto-init 5 komponen default (Tugas 1-3, UTS, UAS) untuk mode tugas_toggle
+  useEffect(() => {
+    if (
+      !activeSemester ||
+      !selectedMapelId ||
+      !effectiveConfigGuruId ||
+      gradingConfig.mekanisme_input !== 'tugas_toggle' ||
+      komponenLoadedKey !== `${selectedMapelId}_${activeSemester.id}` ||
+      (isAdmin && mappedGuruLoadedKey !== activeMappingKey)
+    ) {
+      return;
+    }
+
+    const missing = getMissingDefaultToggleKomponen(komponenList);
+    if (missing.length === 0) return;
+
+    const initKey = `${selectedMapelId}_${activeSemester.id}_${effectiveConfigGuruId}`;
+    if (autoInitRef.current.has(initKey)) return;
+    autoInitRef.current.add(initKey);
+
+    let cancelled = false;
+    (async () => {
+      try {
+        const toInsert = missing.map((slot) => ({
+          mapel_id: selectedMapelId,
+          guru_id: effectiveConfigGuruId,
+          semester_id: activeSemester.id,
+          nama: slot.nama,
+          urutan: slot.urutan,
+        }));
+        const { error } = await supabase.from('komponen_nilai').insert(toInsert);
+        if (error) throw error;
+        if (!cancelled) {
+          await fetchKomponen();
+        }
+      } catch (err: unknown) {
+        autoInitRef.current.delete(initKey);
+        if (!cancelled) {
+          toastError('Gagal Membuat Komponen Default', (err as Error).message);
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    activeSemester,
+    selectedMapelId,
+    effectiveConfigGuruId,
+    gradingConfig.mekanisme_input,
+    komponenLoadedKey,
+    komponenList,
+    isAdmin,
+    mappedGuruLoadedKey,
+    activeMappingKey,
+    supabase,
+    fetchKomponen,
+    toastError,
+  ]);
+
+  useEffect(() => {
     if (selectedKelasId && selectedMapelId && activeSemester) {
       fetchGradingData();
     }
   }, [selectedKelasId, selectedMapelId, activeSemester, fetchGradingData]);
 
+  // Toggle nilai tugas (100 = mengumpulkan, 0 = tidak mengumpulkan)
+  const handleToggleTugas = (siswaId: string, compId: string) => {
+    dirtyScoresRef.current = true;
+    setScoresMap((prev) => {
+      const current = prev[siswaId]?.[compId];
+      const nextVal = current === DEFAULT_TUGAS_SCORE ? DEFAULT_TUGAS_MISSING_SCORE : DEFAULT_TUGAS_SCORE;
+      return {
+        ...prev,
+        [siswaId]: {
+          ...(prev[siswaId] || {}),
+          [compId]: nextVal,
+        },
+      };
+    });
+  };
+
   // Handle score change in matrix cell
   const handleScoreChange = (siswaId: string, compId: string, val: string) => {
+    dirtyScoresRef.current = true;
     let numVal: number | '' = '';
     if (val !== '') {
       const parsed = parseFloat(val);
@@ -278,22 +482,13 @@ export default function InputNilaiPage() {
     }));
   };
 
-  // Calculate average for student
+  // Calculate average / weighted score for student based on active gradingConfig
   const calculateStudentAvg = (siswaId: string): number => {
-    const studentScores = scoresMap[siswaId] || {};
-    let total = 0;
-    let count = 0;
-
-    komponenList.forEach((comp) => {
-      const val = studentScores[comp.id];
-      if (typeof val === 'number') {
-        total += val;
-        count += 1;
-      }
+    return calculateStudentScore({
+      komponenList,
+      studentScores: scoresMap[siswaId] || {},
+      config: gradingConfig,
     });
-
-    if (count === 0) return 0;
-    return parseFloat((total / count).toFixed(1));
   };
 
   // Handle final score override change
@@ -329,7 +524,7 @@ export default function InputNilaiPage() {
     setSaving(true);
 
     try {
-      const effectiveGuruId = user?.id || '00000000-0000-0000-0000-000000000000';
+      const effectiveGuruId = effectiveConfigGuruId || user?.id || '00000000-0000-0000-0000-000000000000';
       const studentIds = siswaList.map((s) => s.id);
       const compIds = komponenList.map((c) => c.id);
 
@@ -447,10 +642,12 @@ export default function InputNilaiPage() {
       }[] = [];
 
       siswaList.forEach((s) => {
+        const studentScores = scoresMap[s.id] || {};
+        const hasAnyNumericScore = komponenList.some((c) => typeof studentScores[c.id] === 'number');
         const avg = calculateStudentAvg(s.id);
         const finalVal = typeof finalScoresMap[s.id] === 'number' ? (finalScoresMap[s.id] as number) : avg;
 
-        if (avg > 0 || finalVal > 0) {
+        if (hasAnyNumericScore || avg > 0 || finalVal > 0) {
           nilaiAkhirRows.push({
             siswa_id: s.id,
             mapel_id: selectedMapelId,
@@ -550,7 +747,7 @@ export default function InputNilaiPage() {
     setSavingComp(true);
 
     try {
-      const effectiveGuruId = user?.id || '00000000-0000-0000-0000-000000000000';
+      const effectiveGuruId = effectiveConfigGuruId || user?.id || '00000000-0000-0000-0000-000000000000';
 
       if (editingComp) {
         const { error } = await supabase
@@ -732,6 +929,22 @@ export default function InputNilaiPage() {
         </Button>
       </div>
 
+      {/* Active Grading Mode Banner */}
+      {(gradingConfig.mekanisme_input === 'tugas_toggle' || gradingConfig.mode_nilai_akhir === 'berbobot') && (
+        <div className="p-3.5 rounded-2xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800/60 flex flex-wrap items-center gap-2 text-xs">
+          {gradingConfig.mekanisme_input === 'tugas_toggle' && (
+            <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 font-semibold">
+              Mode: Tugas Toggle (1–3 default 100) + UTS/UAS (4–5 manual)
+            </span>
+          )}
+          {gradingConfig.mode_nilai_akhir === 'berbobot' && (
+            <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-200 font-semibold">
+              Komposisi: {gradingConfig.bobot_tugas}% Tugas / {gradingConfig.bobot_ujian}% UTS &amp; UAS
+            </span>
+          )}
+        </div>
+      )}
+
       {/* Grading Matrix Table */}
       <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
         <div className="p-4 bg-slate-50/80 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
@@ -781,6 +994,34 @@ export default function InputNilaiPage() {
                     <div className="grid grid-cols-2 gap-2.5">
                       {komponenList.map((comp) => {
                         const val = studentScores[comp.id] ?? '';
+                        const isToggleCell =
+                          gradingConfig.mekanisme_input === 'tugas_toggle' && isTugasSlot(comp.urutan);
+
+                        if (isToggleCell) {
+                          const isCollected = val === DEFAULT_TUGAS_SCORE;
+                          return (
+                            <div key={comp.id} className="flex flex-col gap-1">
+                              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 truncate">
+                                {comp.nama}
+                              </span>
+                              <button
+                                type="button"
+                                aria-pressed={isCollected}
+                                aria-label={`${comp.nama} ${siswa.nama}: ${isCollected ? 'Mengumpulkan (100)' : 'Tidak mengumpulkan (0)'}`}
+                                onClick={() => handleToggleTugas(siswa.id, comp.id)}
+                                className={`w-full min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl border text-xs font-bold tabular-nums transition cursor-pointer ${
+                                  isCollected
+                                    ? 'bg-emerald-50 border-emerald-300 text-emerald-800 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:border-emerald-700 dark:text-emerald-300'
+                                    : 'bg-rose-50 border-rose-300 text-rose-800 hover:bg-rose-100 dark:bg-rose-950/50 dark:border-rose-700 dark:text-rose-300'
+                                }`}
+                              >
+                                {isCollected ? <Check className="w-3.5 h-3.5" /> : <X className="w-3.5 h-3.5" />}
+                                <span>{isCollected ? 'Kumpul (100)' : 'Tidak (0)'}</span>
+                              </button>
+                            </div>
+                          );
+                        }
+
                         return (
                           <label key={comp.id} className="flex flex-col gap-1">
                             <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 truncate">
@@ -839,7 +1080,14 @@ export default function InputNilaiPage() {
                     <div className="text-[10px] text-slate-500 dark:text-slate-400 font-normal">Urutan #{comp.urutan}</div>
                   </th>
                 ))}
-                <th className="p-3 text-center w-28 bg-slate-200/50 dark:bg-slate-800">Rata-Rata</th>
+                <th className="p-3 text-center w-28 bg-slate-200/50 dark:bg-slate-800">
+                  <div>Rata-Rata</div>
+                  {gradingConfig.mode_nilai_akhir === 'berbobot' && (
+                    <div className="text-[10px] font-normal text-blue-700 dark:text-blue-300">
+                      ({gradingConfig.bobot_tugas}/{gradingConfig.bobot_ujian})
+                    </div>
+                  )}
+                </th>
                 <th className="p-3 text-center w-36 bg-blue-50/60 dark:bg-blue-950/40 text-blue-900 dark:text-blue-200">
                   Nilai Akhir (Raport)
                 </th>
@@ -871,9 +1119,34 @@ export default function InputNilaiPage() {
                       <td className="p-3 font-mono font-medium text-slate-700 dark:text-slate-300 text-xs">{siswa.nis}</td>
                       <td className="p-3 font-bold text-slate-900 dark:text-slate-100">{siswa.nama}</td>
 
-                      {/* Component score inputs */}
+                      {/* Component score inputs / tugas toggles */}
                       {komponenList.map((comp) => {
                         const val = studentScores[comp.id] ?? '';
+                        const isToggleCell =
+                          gradingConfig.mekanisme_input === 'tugas_toggle' && isTugasSlot(comp.urutan);
+
+                        if (isToggleCell) {
+                          const isCollected = val === DEFAULT_TUGAS_SCORE;
+                          return (
+                            <td key={comp.id} className="p-2 text-center">
+                              <button
+                                type="button"
+                                aria-pressed={isCollected}
+                                aria-label={`${comp.nama} ${siswa.nama}: ${isCollected ? 'Mengumpulkan (100)' : 'Tidak mengumpulkan (0)'}`}
+                                onClick={() => handleToggleTugas(siswa.id, comp.id)}
+                                className={`min-w-[76px] min-h-[44px] mx-auto px-2.5 inline-flex items-center justify-center gap-1 rounded-xl border text-xs font-bold tabular-nums transition cursor-pointer ${
+                                  isCollected
+                                    ? 'bg-emerald-50 border-emerald-300 text-emerald-800 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:border-emerald-700 dark:text-emerald-300'
+                                    : 'bg-rose-50 border-rose-300 text-rose-800 hover:bg-rose-100 dark:bg-rose-950/50 dark:border-rose-700 dark:text-rose-300'
+                                }`}
+                              >
+                                {isCollected ? <Check className="w-3.5 h-3.5" /> : <X className="w-3.5 h-3.5" />}
+                                <span>{isCollected ? '100' : '0'}</span>
+                              </button>
+                            </td>
+                          );
+                        }
+
                         return (
                           <td key={comp.id} className="p-2 text-center">
                             <input
@@ -1056,7 +1329,7 @@ export default function InputNilaiPage() {
         isOpen={isUploadModalOpen}
         onClose={handleCloseUploadModal}
         supabase={supabase}
-        userId={user?.id}
+        userId={effectiveConfigGuruId || user?.id}
         activeSemester={activeSemester}
         currentKelas={currentKelas}
         kelasList={kelasList}
@@ -1064,6 +1337,7 @@ export default function InputNilaiPage() {
         siswaList={siswaList}
         komponenList={komponenList}
         existingScoresMap={scoresMap}
+        gradingConfig={gradingConfig}
         onSuccess={async () => {
           await fetchKomponen();
           await fetchGradingData();

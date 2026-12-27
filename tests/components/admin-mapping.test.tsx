@@ -28,7 +28,8 @@ describe('MappingAdminPage multi-class guru_mapel assignment', () => {
         eq: jest.fn(() => chain),
         in: jest.fn(() => chain),
         is: jest.fn(() => chain),
-        order: jest.fn(() => Promise.resolve(resolved)),
+        order: jest.fn(() => chain),
+        limit: jest.fn(() => Promise.resolve(resolved)),
         insert: mockInsert,
         update: jest.fn(() => chain),
         then: (resolve: any, reject: any) => Promise.resolve(resolved).then(resolve, reject),
@@ -135,5 +136,42 @@ describe('MappingAdminPage multi-class guru_mapel assignment', () => {
     const unselectAllBtn = screen.getByRole('button', { name: /Batal Semua/i });
     fireEvent.click(unselectAllBtn);
     expect(screen.getByText(/Pilih Kelas \(0 dipilih\)/i)).toBeInTheDocument();
+  });
+
+  it('opens Mekanisme Penilaian tab and saves tugas_toggle + berbobot config for a guru', async () => {
+    render(<MappingAdminPage />);
+
+    const penilaianTab = await screen.findByRole('tab', { name: /Mekanisme Penilaian/i });
+    fireEvent.click(penilaianTab);
+
+    const configButtons = await screen.findAllByRole('button', {
+      name: /Atur mekanisme penilaian Pak Budi/i,
+    });
+    fireEvent.click(configButtons[0]);
+
+    const mekanismeSelect = await screen.findByLabelText(/Mekanisme Input Nilai/i);
+    fireEvent.change(mekanismeSelect, { target: { value: 'tugas_toggle' } });
+
+    const modeSelect = screen.getByLabelText(/Komposisi Nilai Akhir/i);
+    fireEvent.change(modeSelect, { target: { value: 'berbobot' } });
+
+    const bobotTugasInput = screen.getByLabelText(/Bobot Tugas \(%\)/i);
+    fireEvent.change(bobotTugasInput, { target: { value: '75' } });
+    expect(screen.getByLabelText(/Bobot UTS & UAS \(%\)/i)).toHaveValue(25);
+
+    fireEvent.click(screen.getByRole('button', { name: /Simpan Konfigurasi/i }));
+
+    await waitFor(() => {
+      expect(mockInsert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          guru_id: 'g-1',
+          semester_id: 'sem-1',
+          mekanisme_input: 'tugas_toggle',
+          mode_nilai_akhir: 'berbobot',
+          bobot_tugas: 75,
+          bobot_ujian: 25,
+        })
+      );
+    });
   });
 });

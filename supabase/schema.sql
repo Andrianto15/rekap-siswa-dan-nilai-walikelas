@@ -206,6 +206,21 @@ create table if not exists public.nilai_akhir (
 );
 create unique index if not exists uq_nilai_akhir_siswa_mapel_semester on public.nilai_akhir (siswa_id, mapel_id, semester_id) where deleted_at is null;
 
+create table if not exists public.konfigurasi_penilaian_guru (
+  id uuid primary key default gen_random_uuid(),
+  guru_id uuid not null references public.profiles(id) on delete cascade,
+  semester_id uuid not null references public.semester(id) on delete cascade,
+  mekanisme_input text not null default 'manual' check (mekanisme_input in ('manual', 'tugas_toggle')),
+  mode_nilai_akhir text not null default 'rata_rata' check (mode_nilai_akhir in ('rata_rata', 'berbobot')),
+  bobot_tugas int not null default 80 check (bobot_tugas >= 0 and bobot_tugas <= 100),
+  bobot_ujian int not null default 20 check (bobot_ujian >= 0 and bobot_ujian <= 100),
+  constraint chk_konfigurasi_penilaian_total_bobot check (bobot_tugas + bobot_ujian = 100),
+  created_at timestamptz default now(),
+  updated_at timestamptz default now(),
+  deleted_at timestamptz null
+);
+create unique index if not exists uq_konfigurasi_penilaian_guru_semester on public.konfigurasi_penilaian_guru (guru_id, semester_id) where deleted_at is null;
+
 -- Automatic updated_at trigger function
 create or replace function public.handle_updated_at()
 returns trigger as $$
@@ -255,6 +270,9 @@ create trigger set_nilai_updated_at before update on public.nilai for each row e
 drop trigger if exists set_nilai_akhir_updated_at on public.nilai_akhir;
 create trigger set_nilai_akhir_updated_at before update on public.nilai_akhir for each row execute function public.handle_updated_at();
 
+drop trigger if exists set_konfigurasi_penilaian_guru_updated_at on public.konfigurasi_penilaian_guru;
+create trigger set_konfigurasi_penilaian_guru_updated_at before update on public.konfigurasi_penilaian_guru for each row execute function public.handle_updated_at();
+
 -- ------------------------------------------------------------------------------
 -- 8. Row Level Security (RLS) Policies
 -- ------------------------------------------------------------------------------
@@ -294,6 +312,7 @@ alter table public.kehadiran_keseluruhan enable row level security;
 alter table public.komponen_nilai enable row level security;
 alter table public.nilai enable row level security;
 alter table public.nilai_akhir enable row level security;
+alter table public.konfigurasi_penilaian_guru enable row level security;
 
 -- PROFILES POLICIES
 create policy "Profiles viewable by authenticated users"
@@ -800,6 +819,21 @@ create policy "Nilai akhir manageable by admin or assigned guru"
       )
     )
   );
+
+-- KONFIGURASI PENILAIAN GURU POLICIES
+create policy "Konfigurasi penilaian viewable by admin or own guru"
+  on public.konfigurasi_penilaian_guru for select
+  to authenticated
+  using (
+    public.is_admin() or
+    (public.is_active_user() and guru_id = auth.uid())
+  );
+
+create policy "Konfigurasi penilaian manageable by admin"
+  on public.konfigurasi_penilaian_guru for all
+  to authenticated
+  using (public.is_admin())
+  with check (public.is_admin());
 
 -- ------------------------------------------------------------------------------
 -- 9. Initial Seed Master Data (Tahun Ajaran, Semester, Kelas, Mapel)

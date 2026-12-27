@@ -1,4 +1,5 @@
-import type { Kelas, KomponenNilai, Siswa } from './types';
+import type { Kelas, KomponenNilai, KonfigurasiPenilaianGuru, Siswa } from './types';
+import { calculateStudentScore } from './penilaian-config';
 
 export const NILAI_SLOTS = [1, 2, 3, 4, 5] as const;
 export type NilaiSlot = (typeof NILAI_SLOTS)[number];
@@ -374,6 +375,7 @@ export function buildNilaiPartialSavePlan(params: {
   mapelId: string;
   guruId: string;
   timestamp?: string;
+  gradingConfig?: Partial<KonfigurasiPenilaianGuru> | null;
 }): NilaiPartialSavePlan {
   const {
     validRows,
@@ -384,6 +386,7 @@ export function buildNilaiPartialSavePlan(params: {
     mapelId,
     guruId,
     timestamp = new Date().toISOString(),
+    gradingConfig,
   } = params;
 
   const komponenBySlot = new Map<number, string>(komponenList.map((k) => [k.urutan, k.id]));
@@ -477,15 +480,16 @@ export function buildNilaiPartialSavePlan(params: {
     const mergedScores = activeScoresByStudent.get(siswaId);
     if (!mergedScores || mergedScores.size === 0) continue;
 
-    let total = 0;
-    let count = 0;
-    for (const val of mergedScores.values()) {
-      total += val;
-      count += 1;
+    const studentScoresRecord: Record<string, number> = {};
+    for (const [kompId, val] of mergedScores.entries()) {
+      studentScoresRecord[kompId] = val;
     }
-    if (count === 0) continue;
 
-    const avg = parseFloat((total / count).toFixed(1));
+    const avg = calculateStudentScore({
+      komponenList,
+      studentScores: studentScoresRecord,
+      config: gradingConfig,
+    });
     const existingNA = existingNAByStudent.get(siswaId);
 
     if (existingNA) {

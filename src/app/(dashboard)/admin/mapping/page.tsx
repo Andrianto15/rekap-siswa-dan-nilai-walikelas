@@ -1,23 +1,41 @@
 'use client';
 
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
-import { GitFork, Plus, Trash2, School, BookOpen, User } from 'lucide-react';
+import { GitFork, Plus, Trash2, School, BookOpen, User, SlidersHorizontal, Settings2 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/Button';
+import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { Modal } from '@/components/ui/Modal';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell, TableEmpty } from '@/components/ui/Table';
 import { useToast } from '@/components/ui/Toast';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { partitionGuruMapelAssignments } from '@/lib/mapping';
-import type { Profile, Kelas, Mapel, Semester, GuruKelas, GuruMapel } from '@/lib/types';
+import {
+  DEFAULT_BOBOT_TUGAS,
+  DEFAULT_BOBOT_UJIAN,
+  TOTAL_BOBOT_REQUIRED,
+  normalizeKonfigurasiPenilaian,
+  validateKonfigurasiPenilaian,
+} from '@/lib/penilaian-config';
+import type {
+  Profile,
+  Kelas,
+  Mapel,
+  Semester,
+  GuruKelas,
+  GuruMapel,
+  KonfigurasiPenilaianGuru,
+  MekanismeInputNilai,
+  ModeNilaiAkhir,
+} from '@/lib/types';
 
 export default function MappingAdminPage() {
   const supabase = useMemo(() => createClient(), []);
   const { success: toastSuccess, error: toastError } = useToast();
   const confirm = useConfirm();
 
-  const [activeTab, setActiveTab] = useState<'wali' | 'mapel'>('wali');
+  const [activeTab, setActiveTab] = useState<'wali' | 'mapel' | 'penilaian'>('wali');
   const [semesters, setSemesters] = useState<Semester[]>([]);
   const [selectedSemesterId, setSelectedSemesterId] = useState<string>('');
 
@@ -27,6 +45,7 @@ export default function MappingAdminPage() {
 
   const [waliMappings, setWaliMappings] = useState<GuruKelas[]>([]);
   const [mapelMappings, setMapelMappings] = useState<GuruMapel[]>([]);
+  const [penilaianConfigs, setPenilaianConfigs] = useState<KonfigurasiPenilaianGuru[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Modal Wali Kelas
@@ -41,6 +60,15 @@ export default function MappingAdminPage() {
   const [selectedMapelId, setSelectedMapelId] = useState('');
   const [selectedKelasIdsMapel, setSelectedKelasIdsMapel] = useState<string[]>([]);
   const [submittingMapel, setSubmittingMapel] = useState(false);
+
+  // Modal Konfigurasi Penilaian Guru
+  const [isConfigModalOpen, setIsConfigModalOpen] = useState(false);
+  const [editingGuruConfig, setEditingGuruConfig] = useState<Profile | null>(null);
+  const [configMekanisme, setConfigMekanisme] = useState<MekanismeInputNilai>('manual');
+  const [configModeNilaiAkhir, setConfigModeNilaiAkhir] = useState<ModeNilaiAkhir>('rata_rata');
+  const [configBobotTugas, setConfigBobotTugas] = useState<number>(DEFAULT_BOBOT_TUGAS);
+  const [configBobotUjian, setConfigBobotUjian] = useState<number>(DEFAULT_BOBOT_UJIAN);
+  const [submittingConfig, setSubmittingConfig] = useState(false);
 
   // Fetch base metadata: Semesters, Gurus, Kelas, Mapel
   const fetchMetadata = useCallback(async () => {
@@ -122,6 +150,16 @@ export default function MappingAdminPage() {
 
       if (mapelError) throw mapelError;
       setMapelMappings((mapelData || []) as unknown as GuruMapel[]);
+
+      // Fetch Konfigurasi Penilaian Guru
+      const { data: configData, error: configError } = await supabase
+        .from('konfigurasi_penilaian_guru')
+        .select('*')
+        .eq('semester_id', semId)
+        .is('deleted_at', null);
+
+      if (configError) throw configError;
+      setPenilaianConfigs((configData || []) as unknown as KonfigurasiPenilaianGuru[]);
     } catch (err: unknown) {
       toastError('Gagal Mengambil Data Mapping', (err as Error).message);
     } finally {
@@ -312,6 +350,110 @@ export default function MappingAdminPage() {
     }
   };
 
+  // Peta konfigurasi penilaian berdasarkan guru_id untuk lookup cepat
+  const configByGuruId = useMemo(() => {
+    const map = new Map<string, KonfigurasiPenilaianGuru>();
+    for (const cfg of penilaianConfigs) {
+      if (cfg.guru_id) map.set(cfg.guru_id, cfg);
+    }
+    return map;
+  }, [penilaianConfigs]);
+
+  const handleOpenConfigModal = (guru: Profile) => {
+    const existing = normalizeKonfigurasiPenilaian(configByGuruId.get(guru.id));
+    setEditingGuruConfig(guru);
+    setConfigMekanisme(existing.mekanisme_input);
+    setConfigModeNilaiAkhir(existing.mode_nilai_akhir);
+    setConfigBobotTugas(existing.bobot_tugas);
+    setConfigBobotUjian(existing.bobot_ujian);
+    setIsConfigModalOpen(true);
+  };
+
+  const handleBobotTugasChange = (raw: string) => {
+    const parsed = parseInt(raw, 10);
+    if (Number.isNaN(parsed)) {
+      setConfigBobotTugas(0);
+      setConfigBobotUjian(TOTAL_BOBOT_REQUIRED);
+      return;
+    }
+    const clamped = Math.min(Math.max(parsed, 0), TOTAL_BOBOT_REQUIRED);
+    setConfigBobotTugas(clamped);
+    setConfigBobotUjian(TOTAL_BOBOT_REQUIRED - clamped);
+  };
+
+  const handleBobotUjianChange = (raw: string) => {
+    const parsed = parseInt(raw, 10);
+    if (Number.isNaN(parsed)) {
+      setConfigBobotUjian(0);
+      setConfigBobotTugas(TOTAL_BOBOT_REQUIRED);
+      return;
+    }
+    const clamped = Math.min(Math.max(parsed, 0), TOTAL_BOBOT_REQUIRED);
+    setConfigBobotUjian(clamped);
+    setConfigBobotTugas(TOTAL_BOBOT_REQUIRED - clamped);
+  };
+
+  const handleSaveConfig = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingGuruConfig || !selectedSemesterId) return;
+
+    const payload = {
+      mekanisme_input: configMekanisme,
+      mode_nilai_akhir: configModeNilaiAkhir,
+      bobot_tugas: configModeNilaiAkhir === 'berbobot' ? configBobotTugas : DEFAULT_BOBOT_TUGAS,
+      bobot_ujian: configModeNilaiAkhir === 'berbobot' ? configBobotUjian : DEFAULT_BOBOT_UJIAN,
+    };
+
+    const validation = validateKonfigurasiPenilaian(payload);
+    if (!validation.valid) {
+      toastError('Konfigurasi Tidak Valid', validation.error || 'Periksa kembali bobot penilaian.');
+      return;
+    }
+
+    setSubmittingConfig(true);
+    try {
+      const { data: existingRows, error: fetchErr } = await supabase
+        .from('konfigurasi_penilaian_guru')
+        .select('id')
+        .eq('guru_id', editingGuruConfig.id)
+        .eq('semester_id', selectedSemesterId)
+        .order('deleted_at', { ascending: true, nullsFirst: true })
+        .limit(1);
+
+      if (fetchErr) throw fetchErr;
+      const existing = existingRows?.[0];
+      const nowIso = new Date().toISOString();
+
+      if (existing) {
+        const { error } = await supabase
+          .from('konfigurasi_penilaian_guru')
+          .update({
+            ...payload,
+            deleted_at: null,
+            updated_at: nowIso,
+          })
+          .eq('id', existing.id);
+        if (error) throw error;
+      } else {
+        const { error } = await supabase.from('konfigurasi_penilaian_guru').insert({
+          guru_id: editingGuruConfig.id,
+          semester_id: selectedSemesterId,
+          ...payload,
+          updated_at: nowIso,
+        });
+        if (error) throw error;
+      }
+
+      toastSuccess('Berhasil', `Mekanisme penilaian untuk ${editingGuruConfig.full_name} berhasil disimpan.`);
+      setIsConfigModalOpen(false);
+      fetchMappings(selectedSemesterId);
+    } catch (err: unknown) {
+      toastError('Gagal Menyimpan Konfigurasi', (err as Error).message);
+    } finally {
+      setSubmittingConfig(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -343,13 +485,13 @@ export default function MappingAdminPage() {
       </div>
 
       {/* Tabs */}
-      <div role="tablist" aria-label="Kategori Mapping Guru" className="flex border-b border-slate-200 dark:border-slate-800">
+      <div role="tablist" aria-label="Kategori Mapping Guru" className="flex overflow-x-auto border-b border-slate-200 dark:border-slate-800">
         <button
           type="button"
           role="tab"
           aria-selected={activeTab === 'wali'}
           onClick={() => setActiveTab('wali')}
-          className={`flex items-center gap-2 px-5 py-3 min-h-[44px] text-sm font-semibold border-b-2 transition cursor-pointer ${
+          className={`flex items-center gap-2 px-5 py-3 min-h-[44px] shrink-0 whitespace-nowrap text-sm font-semibold border-b-2 transition cursor-pointer ${
             activeTab === 'wali'
               ? 'border-brand text-brand'
               : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
@@ -364,7 +506,7 @@ export default function MappingAdminPage() {
           role="tab"
           aria-selected={activeTab === 'mapel'}
           onClick={() => setActiveTab('mapel')}
-          className={`flex items-center gap-2 px-5 py-3 min-h-[44px] text-sm font-semibold border-b-2 transition cursor-pointer ${
+          className={`flex items-center gap-2 px-5 py-3 min-h-[44px] shrink-0 whitespace-nowrap text-sm font-semibold border-b-2 transition cursor-pointer ${
             activeTab === 'mapel'
               ? 'border-brand text-brand'
               : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
@@ -372,6 +514,21 @@ export default function MappingAdminPage() {
         >
           <BookOpen className="w-4 h-4" />
           <span>Guru Mata Pelajaran ({mapelMappings.length})</span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'penilaian'}
+          onClick={() => setActiveTab('penilaian')}
+          className={`flex items-center gap-2 px-5 py-3 min-h-[44px] shrink-0 whitespace-nowrap text-sm font-semibold border-b-2 transition cursor-pointer ${
+            activeTab === 'penilaian'
+              ? 'border-brand text-brand'
+              : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+          }`}
+        >
+          <SlidersHorizontal className="w-4 h-4" />
+          <span>Mekanisme Penilaian ({gurus.length})</span>
         </button>
       </div>
 
@@ -525,6 +682,169 @@ export default function MappingAdminPage() {
         </div>
       )}
 
+      {/* Tab 3: Mekanisme Penilaian */}
+      {activeTab === 'penilaian' && (
+        <div className="space-y-4">
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Atur mekanisme input nilai dan komposisi nilai akhir per guru pada semester ini. Tanpa pengaturan khusus, guru menggunakan mode Manual dan Rata-rata Murni.
+          </p>
+
+          {/* Mobile Card View */}
+          <div className="md:hidden space-y-3">
+            {loading ? (
+              <div className="py-10 text-center text-xs text-slate-500 dark:text-slate-400 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800">
+                Memuat konfigurasi penilaian guru...
+              </div>
+            ) : gurus.length === 0 ? (
+              <div className="py-10 text-center text-xs text-slate-500 dark:text-slate-400 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800">
+                Belum ada data guru tersedia.
+              </div>
+            ) : (
+              gurus.map((guru) => {
+                const cfg = normalizeKonfigurasiPenilaian(configByGuruId.get(guru.id));
+                const isToggle = cfg.mekanisme_input === 'tugas_toggle';
+                const isWeighted = cfg.mode_nilai_akhir === 'berbobot';
+                return (
+                  <div
+                    key={guru.id}
+                    className="p-4 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-3"
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="w-8 h-8 shrink-0 rounded-full bg-brand/10 text-brand dark:bg-brand/20 flex items-center justify-center">
+                          <User className="w-4 h-4" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="font-semibold text-sm text-slate-900 dark:text-slate-100 truncate">
+                            {guru.full_name}
+                          </p>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 capitalize">
+                            {guru.role}
+                          </p>
+                        </div>
+                      </div>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="min-h-[44px] shrink-0"
+                        leftIcon={<Settings2 className="w-4 h-4" />}
+                        aria-label={`Atur mekanisme penilaian ${guru.full_name}`}
+                        onClick={() => handleOpenConfigModal(guru)}
+                      >
+                        Atur
+                      </Button>
+                    </div>
+
+                    <div className="flex flex-wrap gap-2">
+                      <span
+                        className={`inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-bold border ${
+                          isToggle
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/60'
+                            : 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
+                        }`}
+                      >
+                        {isToggle ? 'Tugas Toggle (1-3) + UTS/UAS' : 'Manual (Eksisting)'}
+                      </span>
+                      <span
+                        className={`inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-bold border ${
+                          isWeighted
+                            ? 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800/60'
+                            : 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
+                        }`}
+                      >
+                        {isWeighted
+                          ? `Berbobot (${cfg.bobot_tugas}% / ${cfg.bobot_ujian}%)`
+                          : 'Rata-rata Murni'}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+
+          {/* Desktop Table View */}
+          <div className="hidden md:block">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="w-16">No</TableHead>
+                  <TableHead>Nama Guru</TableHead>
+                  <TableHead>Mekanisme Input</TableHead>
+                  <TableHead>Komposisi Nilai Akhir</TableHead>
+                  <TableHead className="text-right">Aksi</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {loading ? (
+                  <TableEmpty colSpan={5} message="Memuat konfigurasi penilaian guru..." />
+                ) : gurus.length === 0 ? (
+                  <TableEmpty colSpan={5} message="Belum ada data guru tersedia." />
+                ) : (
+                  gurus.map((guru, index) => {
+                    const cfg = normalizeKonfigurasiPenilaian(configByGuruId.get(guru.id));
+                    const isToggle = cfg.mekanisme_input === 'tugas_toggle';
+                    const isWeighted = cfg.mode_nilai_akhir === 'berbobot';
+                    return (
+                      <TableRow key={guru.id}>
+                        <TableCell className="font-semibold text-slate-500 dark:text-slate-400">{index + 1}</TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-2.5">
+                            <div className="w-8 h-8 rounded-full bg-brand/10 text-brand dark:bg-brand/20 font-bold text-xs flex items-center justify-center">
+                              <User className="w-4 h-4" />
+                            </div>
+                            <div>
+                              <span className="font-semibold text-slate-900 dark:text-slate-100 block">{guru.full_name}</span>
+                              <span className="text-[11px] text-slate-500 dark:text-slate-400 capitalize">{guru.role}</span>
+                            </div>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <span
+                            className={`inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold border ${
+                              isToggle
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/60'
+                                : 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
+                            }`}
+                          >
+                            {isToggle ? 'Tugas Toggle (1-3) + UTS/UAS' : 'Manual (Eksisting)'}
+                          </span>
+                        </TableCell>
+                        <TableCell>
+                          <span
+                            className={`inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold border ${
+                              isWeighted
+                                ? 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800/60'
+                                : 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
+                            }`}
+                          >
+                            {isWeighted
+                              ? `Berbobot (${cfg.bobot_tugas}% Tugas / ${cfg.bobot_ujian}% UTS & UAS)`
+                              : 'Rata-rata Murni'}
+                          </span>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="min-h-[44px]"
+                            leftIcon={<Settings2 className="w-4 h-4" />}
+                            aria-label={`Atur mekanisme penilaian ${guru.full_name}`}
+                            onClick={() => handleOpenConfigModal(guru)}
+                          >
+                            Atur
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        </div>
+      )}
+
       {/* Modal: Assign Wali Kelas */}
       <Modal
         isOpen={isWaliModalOpen}
@@ -666,6 +986,101 @@ export default function MappingAdminPage() {
               disabled={selectedKelasIdsMapel.length === 0}
             >
               Tugaskan
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Modal: Konfigurasi Mekanisme Penilaian Guru */}
+      <Modal
+        isOpen={isConfigModalOpen}
+        onClose={() => setIsConfigModalOpen(false)}
+        title="Konfigurasi Mekanisme Penilaian"
+        description={
+          editingGuruConfig
+            ? `Atur mekanisme input & komposisi nilai akhir untuk ${editingGuruConfig.full_name}.`
+            : 'Atur mekanisme input dan komposisi nilai akhir guru.'
+        }
+      >
+        <form onSubmit={handleSaveConfig} className="space-y-4">
+          <Select
+            label="Mekanisme Input Nilai"
+            value={configMekanisme}
+            onChange={(e) => setConfigMekanisme(e.target.value as MekanismeInputNilai)}
+            options={[
+              {
+                value: 'manual',
+                label: 'Manual (Eksisting) — input angka 0-100 untuk semua komponen',
+              },
+              {
+                value: 'tugas_toggle',
+                label: 'Tugas Toggle (1-3) + UTS/UAS (4-5) — default 100, toggle ke 0',
+              },
+            ]}
+          />
+
+          <Select
+            label="Komposisi Nilai Akhir"
+            value={configModeNilaiAkhir}
+            onChange={(e) => setConfigModeNilaiAkhir(e.target.value as ModeNilaiAkhir)}
+            options={[
+              {
+                value: 'rata_rata',
+                label: 'Rata-rata Murni dari semua komponen terisi',
+              },
+              {
+                value: 'berbobot',
+                label: 'Berbobot (Tugas % + UTS & UAS %)',
+              },
+            ]}
+          />
+
+          {configModeNilaiAkhir === 'berbobot' && (
+            <div className="p-3.5 rounded-xl bg-blue-50/60 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800/60 space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <Input
+                  label="Bobot Tugas (%)"
+                  type="number"
+                  min={0}
+                  max={100}
+                  step={1}
+                  value={configBobotTugas}
+                  onChange={(e) => handleBobotTugasChange(e.target.value)}
+                  required
+                />
+                <Input
+                  label="Bobot UTS & UAS (%)"
+                  type="number"
+                  min={0}
+                  max={100}
+                  step={1}
+                  value={configBobotUjian}
+                  onChange={(e) => handleBobotUjianChange(e.target.value)}
+                  required
+                />
+              </div>
+              <p className="text-[11px] text-blue-900 dark:text-blue-200 font-medium">
+                Total bobot: {configBobotTugas + configBobotUjian}% (otomatis seimbang ke 100%). Nilai Tugas dihitung dari rata-rata komponen #1–#3, dan UTS/UAS dari rata-rata komponen #4–#5.
+              </p>
+            </div>
+          )}
+
+          <div className="flex justify-end gap-2 pt-4">
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-[44px]"
+              onClick={() => setIsConfigModalOpen(false)}
+            >
+              Batal
+            </Button>
+            <Button
+              type="submit"
+              variant="primary"
+              className="min-h-[44px]"
+              isLoading={submittingConfig}
+            >
+              Simpan Konfigurasi
             </Button>
           </div>
         </form>

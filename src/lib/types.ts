@@ -162,6 +162,23 @@ export interface NilaiAkhir {
   mapel?: Mapel;
 }
 
+export type MekanismeInputNilai = 'manual' | 'tugas_toggle';
+
+export type ModeNilaiAkhir = 'rata_rata' | 'berbobot';
+
+export interface KonfigurasiPenilaianGuru {
+  id?: string;
+  guru_id?: string;
+  semester_id?: string;
+  mekanisme_input: MekanismeInputNilai;
+  mode_nilai_akhir: ModeNilaiAkhir;
+  bobot_tugas: number;
+  bobot_ujian: number;
+  created_at?: string;
+  updated_at?: string;
+  deleted_at?: string | null;
+}
+
 // Rekap Kehadiran Data Structure
 export interface RekapKehadiranSiswa {
   siswa: Siswa;

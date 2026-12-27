@@ -270,4 +270,33 @@ describe('Database Security Schema & Migration (SEC-01 to SEC-04)', () => {
       }
     });
   });
+
+  describe('konfigurasi_penilaian_guru table & RLS security', () => {
+    const cfgMigrationPath = path.join(
+      rootDir,
+      'supabase/migrations/20261227000001_add_konfigurasi_penilaian_guru.sql'
+    );
+
+    it('migration file exists and matches schema.sql constraints and RLS', () => {
+      expect(fs.existsSync(cfgMigrationPath)).toBe(true);
+      const migration = fs.readFileSync(cfgMigrationPath, 'utf-8');
+      const schemaContent = fs.readFileSync(schemaPath, 'utf-8');
+
+      for (const sql of [migration, schemaContent]) {
+        expect(sql).toMatch(/create table if not exists public\.konfigurasi_penilaian_guru/i);
+        expect(sql).toMatch(/check\s*\(\s*mekanisme_input\s+in\s*\(\s*'manual'\s*,\s*'tugas_toggle'\s*\)\s*\)/i);
+        expect(sql).toMatch(/check\s*\(\s*mode_nilai_akhir\s+in\s*\(\s*'rata_rata'\s*,\s*'berbobot'\s*\)\s*\)/i);
+        expect(sql).toMatch(/chk_konfigurasi_penilaian_total_bobot/i);
+        expect(sql).toMatch(/bobot_tugas\s*\+\s*bobot_ujian\s*=\s*100/i);
+        expect(sql).toMatch(/uq_konfigurasi_penilaian_guru_semester/i);
+        expect(sql).toMatch(/set_konfigurasi_penilaian_guru_updated_at/i);
+        expect(sql).toMatch(/alter table public\.konfigurasi_penilaian_guru enable row level security/i);
+        expect(sql).toMatch(/Konfigurasi penilaian viewable by admin or own guru/i);
+        expect(sql).toMatch(/Konfigurasi penilaian manageable by admin/i);
+      }
+
+      // Tidak boleh memakai using (true)
+      expect(migration).not.toMatch(/using\s*\(\s*true\s*\)/i);
+    });
+  });
 });
