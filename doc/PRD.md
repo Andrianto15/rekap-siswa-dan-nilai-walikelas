@@ -54,7 +54,17 @@ Aplikasi web **mobile-first** untuk guru wali kelas dalam mengelola **rekap keha
 - Nama komponen bisa dikustomisasi oleh guru.
 - Pengaturan komponen nilai: Urutan komponen unik per mapel, guru, dan semester dengan validasi ramah pengguna, saran urutan otomatis, penanda status urutan pada dropdown, dan penerjemah error teknis Postgres ke pesan toast manusiawi.
 - Rata-rata dihitung otomatis dari komponen yang terisi.
-- **Nilai akhir** = rata-rata, tapi bisa di-edit manual.
+- **Konfigurasi Mekanisme Penilaian & Komposisi Nilai Akhir per Guru per Semester (`konfigurasi_penilaian_guru`)**:
+  - Berlaku untuk **seluruh guru** (bukan hanya wali kelas) dan disimpan per `(guru_id, semester_id)` pada menu Admin **Mapping Guru → tab Mekanisme Penilaian**.
+  - **Mekanisme Input** (independen):
+    - `manual` (default): 1–5 komponen input angka manual `0–100`.
+    - `tugas_toggle`: 5 komponen tetap (`Tugas 1`, `Tugas 2`, `Tugas 3` pada urutan 1–3; `UTS`, `UAS` pada urutan 4–5). Komponen default dibuat otomatis jika belum tersedia. Tugas 1–3 otomatis terisi nilai `100` (Mengumpulkan) dan guru cukup toggle ke `0` (Tidak Mengumpulkan) untuk siswa yang tidak mengumpulkan; UTS & UAS tetap input manual `0–100`.
+  - **Komposisi Nilai Akhir** (independen):
+    - `rata_rata` (default): rata-rata murni dari seluruh komponen bernilai angka.
+    - `berbobot`: `(rata-rata Tugas 1–3 × bobot_tugas%) + (rata-rata UTS & UAS 4–5 × bobot_ujian%)`, default `80% Tugas / 20% UTS & UAS` (dapat disesuaikan per guru dengan total wajib `100%`). Jika hanya salah satu UTS/UAS yang terisi, rata-rata ujian dihitung dari komponen yang terisi; jika belum ada nilai ujian, kontribusi ujian = `0`.
+  - Rumus ini disinkronkan di halaman Input Nilai (mobile & desktop), Rekap Nilai, Upload Nilai Excel parsial, dan Ekspor Excel.
+  - Saat **Admin** membuka/mengedit nilai kelas guru lain, sistem otomatis memakai konfigurasi dan `guru_id` milik guru terkait dengan urutan prioritas: `guru_mapel` (kelas + mapel + semester) → `guru_kelas` (wali kelas) → `komponen_nilai` eksisting → akun Admin.
+- **Nilai akhir** = rata-rata (atau hasil berbobot), tapi bisa di-edit manual.
 - Ranking otomatis berdasarkan nilai akhir.
 - **Upload Nilai via Excel Parsial (`/nilai/input`)**: Guru/Admin dapat memilih cakupan **Per Kelas** (pilih satu kelas via dropdown) atau **Per Tingkat** (`Semua Kelas X`, `Semua Kelas XI`, dst. tanpa mencampur tingkat lain), mengunduh template Excel (`NIS`, `Nama`, `Kelas`, `Nilai 1` sampai `Nilai 5`) yang otomatis menyesuaikan daftar siswa & kolom `Kelas`, lalu mengunggah nilai secara parsial. Kolom nilai yang dibiarkan kosong tidak akan menimpa atau menghapus nilai komponen yang sudah tersimpan di database (misal jika hanya `Nilai 5` yang diisi, maka hanya komponen ke-5 yang diperbarui sementara komponen 1-4 tetap utuh). Jika slot `Nilai N` diisi namun komponen urutan `N` belum dibuat, sistem membuat komponen `Nilai N` otomatis saat impor. Rata-rata pada `nilai_akhir` dihitung ulang dari gabungan nilai eksisting dan nilai baru dengan tetap mempertahankan `nilai_akhir` manual jika sudah pernah di-override.
 - Tampilan dan ekspor rekap nilai menampilkan integrasi informasi **absensi per mapel** (Sakit, Izin, Alpa, Dispen, Total Absen) serta identitas lengkap siswa (NIS & NISN).
@@ -95,7 +105,7 @@ Aplikasi web **mobile-first** untuk guru wali kelas dalam mengelola **rekap keha
 
 | Fitur | Deskripsi |
 |-------|-----------|
-| Input nilai | Pilih mapel → tabel siswa (NISN, NIS, Nama) × komponen nilai → isi nilai |
+| Input nilai | Pilih mapel → tabel siswa (NISN, NIS, Nama) × komponen nilai → isi nilai (atau tombol toggle `100`/`0` untuk slot Tugas 1–3 pada mode `tugas_toggle` dengan banner mode & komposisi aktif) |
 | Upload Nilai Excel | Pilih cakupan (`Per Kelas` atau `Per Tingkat`, misal `Semua Kelas X` / `Semua Kelas XI`) -> unduh template Excel (`NIS`, `Nama`, `Kelas`, `Nilai 1`-`Nilai 5`) yang menyesuaikan cakupan -> unggah file -> otomatis masuk langkah pratinjau nilai lama vs nilai baru (kolom kosong bertanda `Tetap`, filter status, tombol `Kembali`) -> klik `Simpan Nilai` untuk impor parsial ke database |
 | Rekap nilai | Tabel semua siswa + komponen + rata-rata per mapel + NISN & NIS + info absensi per mapel (S, I, A, D) |
 | Nilai akhir | Tabel nilai akhir (rata-rata) per siswa, editable |
@@ -120,6 +130,7 @@ Aplikasi web **mobile-first** untuk guru wali kelas dalam mengelola **rekap keha
 | Kelola mapel | CRUD mata pelajaran |
 | Mapping guru ↔ mapel | Assign mapel ke guru |
 | Mapping guru ↔ kelas | Assign kelas ke guru (wali kelas) |
+| Mekanisme penilaian per guru | Tab ke-3 pada halaman Mapping Guru (`/admin/mapping`) untuk mengatur mekanisme input (`Manual` / `Tugas Toggle 1–3 + UTS/UAS 4–5`) dan komposisi nilai akhir (`Rata-rata Murni` / `Berbobot` dengan bobot Tugas % + UTS & UAS % = 100%) per guru per semester |
 | Tahun ajaran & semester | Kelola periode, set aktif |
 | View semua data | Pilih guru + mapel -> lihat/edit kehadiran keseluruhan (`kehadiran_keseluruhan` kelas binaan via `/kehadiran/input?type=keseluruhan&kelasId=...`) & nilai (lengkap dengan NIS & NISN) |
 
@@ -132,8 +143,8 @@ Aplikasi web **mobile-first** untuk guru wali kelas dalam mengelola **rekap keha
 | **Responsive** | Mobile-first, usable di 360px+ |
 | **Performance** | First load < 3s di 3G |
 | **Auth** | Row Level Security (RLS) di Supabase |
-| **Data Safety & Soft Delete** | Universal soft delete (`deleted_at timestamptz null`) pada seluruh 13 tabel database (`profiles`, `tahun_ajaran`, `semester`, `kelas`, `mapel`, `guru_kelas`, `guru_mapel`, `siswa`, `kehadiran`, `kehadiran_keseluruhan`, `komponen_nilai`, `nilai`, `nilai_akhir`). Seluruh query select memfilter `deleted_at is null`, dan operasi delete melakukan update timestamp. Partial unique index digunakan untuk record aktif (`where deleted_at is null`). Operasi upsert (impor siswa, mapping guru, input nilai, input kehadiran keseluruhan) dipartisi menjadi query eksisting + insert data baru / update data lama / soft-delete untuk kompatibilitas PostgreSQL partial unique indexes tanpa error `42P10`. |
-| **Audit Timestamps** | Universal audit columns (`created_at timestamptz default now()` & `updated_at timestamptz default now()`) pada seluruh 13 tabel database. `created_at` diisi sekali saat insert, dan `updated_at` diperbarui otomatis oleh trigger PostgreSQL (`handle_updated_at()`) dan layer aplikasi pada setiap update/mutasi. |
+| **Data Safety & Soft Delete** | Universal soft delete (`deleted_at timestamptz null`) pada seluruh 14 tabel database (`profiles`, `tahun_ajaran`, `semester`, `kelas`, `mapel`, `guru_kelas`, `guru_mapel`, `siswa`, `kehadiran`, `kehadiran_keseluruhan`, `komponen_nilai`, `nilai`, `nilai_akhir`, `konfigurasi_penilaian_guru`). Seluruh query select memfilter `deleted_at is null`, dan operasi delete melakukan update timestamp. Partial unique index digunakan untuk record aktif (`where deleted_at is null`). Operasi upsert (impor siswa, mapping guru, input nilai, input kehadiran keseluruhan, konfigurasi penilaian guru) dipartisi menjadi query eksisting + insert data baru / update data lama / soft-delete untuk kompatibilitas PostgreSQL partial unique indexes tanpa error `42P10`. |
+| **Audit Timestamps** | Universal audit columns (`created_at timestamptz default now()` & `updated_at timestamptz default now()`) pada seluruh 14 tabel database. `created_at` diisi sekali saat insert, dan `updated_at` diperbarui otomatis oleh trigger PostgreSQL (`handle_updated_at()`) dan layer aplikasi pada setiap update/mutasi. |
 | **Browser** | Chrome, Safari, Firefox (latest 2 versions) |
 
 ---

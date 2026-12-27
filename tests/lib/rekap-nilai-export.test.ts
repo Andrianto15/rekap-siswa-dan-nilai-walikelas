@@ -240,4 +240,60 @@ describe('rekap-nilai-export.ts', () => {
       ]);
     });
   });
+
+  describe('buildRekapNilaiList with gradingConfig berbobot', () => {
+    it('calculates weighted average 80/20 and custom 70/30 from tugas (1-3) and UTS/UAS (4-5)', () => {
+      const fiveKomponen: KomponenNilai[] = [
+        makeKomponen({ id: 'c1', nama: 'Tugas 1', urutan: 1 }),
+        makeKomponen({ id: 'c2', nama: 'Tugas 2', urutan: 2 }),
+        makeKomponen({ id: 'c3', nama: 'Tugas 3', urutan: 3 }),
+        makeKomponen({ id: 'c4', nama: 'UTS', urutan: 4 }),
+        makeKomponen({ id: 'c5', nama: 'UAS', urutan: 5 }),
+      ];
+      const student = makeSiswa({ id: 's-w1', nis: '2001', nama: 'Dina' });
+      const scores: Nilai[] = [
+        { id: 'nw1', siswa_id: 's-w1', komponen_nilai_id: 'c1', semester_id: 'sem-1', nilai: 100 },
+        { id: 'nw2', siswa_id: 's-w1', komponen_nilai_id: 'c2', semester_id: 'sem-1', nilai: 100 },
+        { id: 'nw3', siswa_id: 's-w1', komponen_nilai_id: 'c3', semester_id: 'sem-1', nilai: 0 },
+        { id: 'nw4', siswa_id: 's-w1', komponen_nilai_id: 'c4', semester_id: 'sem-1', nilai: 80 },
+        { id: 'nw5', siswa_id: 's-w1', komponen_nilai_id: 'c5', semester_id: 'sem-1', nilai: 90 },
+      ];
+
+      const res8020 = buildRekapNilaiList({
+        siswaList: [student],
+        komponenList: fiveKomponen,
+        nilaiList: scores,
+        nilaiAkhirList: [],
+        attendanceRecords: [],
+        sortMode: 'ranking',
+        gradingConfig: {
+          mekanisme_input: 'tugas_toggle',
+          mode_nilai_akhir: 'berbobot',
+          bobot_tugas: 80,
+          bobot_ujian: 20,
+        },
+      });
+      // Tugas avg = 66.6667 * 0.8 = 53.3333; Ujian avg = 85 * 0.2 = 17; Total = 70.3
+      expect(res8020[0].rataRata).toBe(70.3);
+      expect(res8020[0].nilaiAkhir).toBe(70.3);
+
+      const res7030 = buildRekapNilaiList({
+        siswaList: [student],
+        komponenList: fiveKomponen,
+        nilaiList: scores,
+        nilaiAkhirList: [],
+        attendanceRecords: [],
+        sortMode: 'ranking',
+        gradingConfig: {
+          mekanisme_input: 'tugas_toggle',
+          mode_nilai_akhir: 'berbobot',
+          bobot_tugas: 70,
+          bobot_ujian: 30,
+        },
+      });
+      // Tugas avg = 66.6667 * 0.7 = 46.6667; Ujian avg = 85 * 0.3 = 25.5; Total = 72.2
+      expect(res7030[0].rataRata).toBe(72.2);
+      expect(res7030[0].nilaiAkhir).toBe(72.2);
+    });
+  });
 });

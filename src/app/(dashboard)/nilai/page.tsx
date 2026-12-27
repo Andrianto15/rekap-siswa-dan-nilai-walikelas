@@ -27,8 +27,14 @@ import {
   getPredikatInfo,
 } from '@/lib/rekap-nilai-export';
 import { chunkArray } from '@/lib/nilai-excel';
+import {
+  DEFAULT_KONFIGURASI_PENILAIAN,
+  normalizeKonfigurasiPenilaian,
+  resolveTargetGuruId,
+  type NormalizedKonfigurasiPenilaian,
+} from '@/lib/penilaian-config';
 import { formatNumber } from '@/lib/utils';
-import type { Siswa, Kelas, Mapel, Semester, KomponenNilai, Nilai, NilaiAkhir, Kehadiran, GuruKelas, GuruMapel, RekapNilaiSiswa } from '@/lib/types';
+import type { Siswa, Kelas, Mapel, Semester, KomponenNilai, Nilai, NilaiAkhir, Kehadiran, GuruKelas, GuruMapel, KonfigurasiPenilaianGuru, RekapNilaiSiswa } from '@/lib/types';
 
 export default function RekapNilaiPage() {
   const supabase = useMemo(() => createClient(), []);
@@ -48,6 +54,9 @@ export default function RekapNilaiPage() {
   const [nilaiList, setNilaiList] = useState<Nilai[]>([]);
   const [nilaiAkhirList, setNilaiAkhirList] = useState<NilaiAkhir[]>([]);
   const [attendanceRecords, setAttendanceRecords] = useState<Kehadiran[]>([]);
+  const [mappedGuruId, setMappedGuruId] = useState<string | null>(null);
+  const [mappedGuruLoadedKey, setMappedGuruLoadedKey] = useState<string>('');
+  const [gradingConfig, setGradingConfig] = useState<NormalizedKonfigurasiPenilaian>(DEFAULT_KONFIGURASI_PENILAIAN);
   const [loading, setLoading] = useState(true);
 
   // Sorting mode: 'ranking' (highest final score first) or 'alphabetical' (by name)
@@ -142,9 +151,56 @@ export default function RekapNilaiPage() {
     }
   }, [supabase, user, isAdmin, toastError]);
 
+  const activeMappingKey =
+    selectedKelasId && selectedMapelId && activeSemester
+      ? `${selectedKelasId}_${selectedMapelId}_${activeSemester.id}`
+      : '';
+
+  // 1b. For admin, resolve target teacher: guru_mapel -> guru_kelas (wali kelas)
+  const fetchMappedGuru = useCallback(async () => {
+    if (!isAdmin || !selectedKelasId || !selectedMapelId || !activeSemester) {
+      setMappedGuruId(null);
+      setMappedGuruLoadedKey(activeMappingKey);
+      return;
+    }
+    try {
+      const { data: gmData } = await supabase
+        .from('guru_mapel')
+        .select('guru_id')
+        .eq('kelas_id', selectedKelasId)
+        .eq('mapel_id', selectedMapelId)
+        .eq('semester_id', activeSemester.id)
+        .is('deleted_at', null)
+        .limit(1);
+
+      const gmGuruId = Array.isArray(gmData) ? (gmData[0] as { guru_id?: string } | undefined)?.guru_id : undefined;
+      if (gmGuruId) {
+        setMappedGuruId(gmGuruId);
+        setMappedGuruLoadedKey(activeMappingKey);
+        return;
+      }
+
+      const { data: gkData } = await supabase
+        .from('guru_kelas')
+        .select('guru_id')
+        .eq('kelas_id', selectedKelasId)
+        .eq('semester_id', activeSemester.id)
+        .is('deleted_at', null)
+        .limit(1);
+
+      const gkGuruId = Array.isArray(gkData) ? (gkData[0] as { guru_id?: string } | undefined)?.guru_id : undefined;
+      setMappedGuruId(gkGuruId || null);
+    } catch {
+      setMappedGuruId(null);
+    } finally {
+      setMappedGuruLoadedKey(activeMappingKey);
+    }
+  }, [supabase, isAdmin, selectedKelasId, selectedMapelId, activeSemester, activeMappingKey]);
+
   // 2. Fetch components for selected mapel
   const fetchKomponen = useCallback(async () => {
     if (!selectedMapelId || !activeSemester) return;
+    if (isAdmin && mappedGuruLoadedKey !== activeMappingKey) return;
     try {
       let query = supabase
         .from('komponen_nilai')
@@ -155,6 +211,8 @@ export default function RekapNilaiPage() {
 
       if (!isAdmin && user?.id) {
         query = query.eq('guru_id', user.id);
+      } else if (isAdmin && mappedGuruId) {
+        query = query.eq('guru_id', mappedGuruId);
       }
 
       const { data, error } = await query.order('urutan', { ascending: true });
@@ -164,7 +222,41 @@ export default function RekapNilaiPage() {
     } catch (err: unknown) {
       toastError('Gagal Memuat Komponen', (err as Error).message);
     }
-  }, [supabase, selectedMapelId, activeSemester, isAdmin, user, toastError]);
+  }, [supabase, selectedMapelId, activeSemester, isAdmin, user, mappedGuruId, mappedGuruLoadedKey, activeMappingKey, toastError]);
+
+  const effectiveConfigGuruId = useMemo(
+    () =>
+      resolveTargetGuruId({
+        isAdmin,
+        currentUserId: user?.id,
+        guruMapelGuruId: mappedGuruId,
+        komponenGuruId: komponenList[0]?.guru_id,
+      }),
+    [isAdmin, user, mappedGuruId, komponenList]
+  );
+
+  // 2b. Fetch grading config for effective guru & active semester
+  const fetchGradingConfig = useCallback(async () => {
+    if (!activeSemester || !effectiveConfigGuruId) {
+      setGradingConfig(DEFAULT_KONFIGURASI_PENILAIAN);
+      return;
+    }
+    try {
+      const { data, error } = await supabase
+        .from('konfigurasi_penilaian_guru')
+        .select('*')
+        .eq('guru_id', effectiveConfigGuruId)
+        .eq('semester_id', activeSemester.id)
+        .is('deleted_at', null)
+        .limit(1);
+
+      if (error) throw error;
+      const row = Array.isArray(data) ? (data[0] as KonfigurasiPenilaianGuru | undefined) : undefined;
+      setGradingConfig(normalizeKonfigurasiPenilaian(row));
+    } catch {
+      setGradingConfig(DEFAULT_KONFIGURASI_PENILAIAN);
+    }
+  }, [supabase, activeSemester, effectiveConfigGuruId]);
 
   // 3. Fetch grading, ranking, and subject attendance records
   const fetchGradingRecords = useCallback(async () => {
@@ -239,10 +331,22 @@ export default function RekapNilaiPage() {
   }, [initData]);
 
   useEffect(() => {
+    if (activeMappingKey) {
+      fetchMappedGuru();
+    }
+  }, [activeMappingKey, fetchMappedGuru]);
+
+  useEffect(() => {
     if (selectedMapelId && activeSemester) {
       fetchKomponen();
     }
   }, [selectedMapelId, activeSemester, fetchKomponen]);
+
+  useEffect(() => {
+    if (activeSemester && effectiveConfigGuruId && (!isAdmin || mappedGuruLoadedKey === activeMappingKey)) {
+      fetchGradingConfig();
+    }
+  }, [activeSemester, effectiveConfigGuruId, isAdmin, mappedGuruLoadedKey, activeMappingKey, fetchGradingConfig]);
 
   useEffect(() => {
     if (selectedKelasId && selectedMapelId && activeSemester) {
@@ -260,8 +364,9 @@ export default function RekapNilaiPage() {
         nilaiAkhirList,
         attendanceRecords,
         sortMode,
+        gradingConfig,
       }),
-    [siswaList, komponenList, nilaiList, nilaiAkhirList, attendanceRecords, sortMode]
+    [siswaList, komponenList, nilaiList, nilaiAkhirList, attendanceRecords, sortMode, gradingConfig]
   );
 
   // Statistics summaries
@@ -402,6 +507,7 @@ export default function RekapNilaiPage() {
             nilaiAkhirList: allNilaiAkhir.filter((na) => classStudentIds.has(na.siswa_id)),
             attendanceRecords: allAttendance.filter((a) => classStudentIds.has(a.siswa_id)),
             sortMode: 'alphabetical',
+            gradingConfig,
           });
 
           const { headers, rows } = buildRekapNilaiSheetData(classRanked, komponenList);
@@ -626,6 +732,15 @@ export default function RekapNilaiPage() {
           </div>
         </div>
       </div>
+
+      {/* Grading Composition Indicator */}
+      {gradingConfig.mode_nilai_akhir === 'berbobot' && (
+        <div className="p-3 rounded-2xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800/60 flex flex-wrap items-center gap-2 text-xs">
+          <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-200 font-semibold">
+            Komposisi Nilai: {gradingConfig.bobot_tugas}% Tugas / {gradingConfig.bobot_ujian}% UTS &amp; UAS
+          </span>
+        </div>
+      )}
 
       {/* Table */}
       <Table>

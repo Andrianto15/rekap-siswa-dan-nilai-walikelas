@@ -38,7 +38,7 @@ import {
   type ParseNilaiExcelResult,
   type SiswaLookupItem,
 } from '@/lib/nilai-excel';
-import type { Kelas, KomponenNilai, Mapel, Semester, Siswa } from '@/lib/types';
+import type { Kelas, KomponenNilai, KonfigurasiPenilaianGuru, Mapel, Semester, Siswa } from '@/lib/types';
 
 export interface UploadNilaiModalProps {
   isOpen: boolean;
@@ -52,6 +52,7 @@ export interface UploadNilaiModalProps {
   siswaList: Pick<Siswa, 'id' | 'nis' | 'nama'>[];
   komponenList: KomponenNilai[];
   existingScoresMap?: Record<string, Record<string, number | ''>>;
+  gradingConfig?: Partial<KonfigurasiPenilaianGuru> | null;
   onSuccess: () => Promise<void> | void;
 }
 
@@ -69,6 +70,7 @@ export function UploadNilaiModal({
   siswaList,
   komponenList,
   existingScoresMap = EMPTY_SCORES_MAP,
+  gradingConfig,
   onSuccess,
 }: UploadNilaiModalProps) {
   const { success: toastSuccess, error: toastError, info: toastInfo } = useToast();
@@ -477,6 +479,7 @@ export function UploadNilaiModal({
         semesterId: activeSemester.id,
         mapelId: currentMapel.id,
         guruId: effectiveGuruId,
+        gradingConfig,
       });
 
       for (const insertChunk of chunkArray(plan.nilaiToInsert, 100)) {
